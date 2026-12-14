@@ -61,6 +61,31 @@ enum Entitlement: string
     }
 
     /**
+     * One plain sentence for whoever is building a plan.
+     */
+    public function help(): string
+    {
+        return match ($this) {
+            self::Properties => 'Listings the account can keep.',
+            self::Tours => '360° tours they can have at once.',
+            self::ScenesPerTour => 'Rooms in one tour.',
+            self::StorageMb => 'Space for photos and videos. 1000 MB is 1 GB.',
+            self::TeamMembers => 'People who can sign in, including the owner.',
+            self::VideosPerMonth => 'Marketing videos made each month.',
+            self::ProspectSearchesPerMonth => 'Searches for new clients each month.',
+            self::MonthlyCredits => 'Credits given each month to spend on AI actions.',
+            self::VideoStudio => 'Make marketing videos from tours and photos.',
+            self::RemoveBranding => 'Their clients never see this platform\'s name.',
+            self::AdvancedAnalytics => 'Deeper visitor figures for tours.',
+            self::CustomDomain => 'Use their own web address.',
+            self::ApiAccess => 'Connect their own software.',
+            self::UnlimitedCredits => 'AI actions never cost them credits.',
+            self::TrackingScripts => 'Add their own tracking to public pages.',
+            self::StreetView => 'Publish tours to Google Street View.',
+        };
+    }
+
+    /**
      * @return list<self>
      */
     public static function limits(): array

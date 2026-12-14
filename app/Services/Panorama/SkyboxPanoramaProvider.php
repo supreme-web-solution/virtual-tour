@@ -33,23 +33,36 @@ class SkyboxPanoramaProvider implements PanoramaGenerationProvider
 
     public function styles(bool $imageToPanorama = false): array
     {
-        if (! $this->isConfigured()) {
+        $model4 = (bool) config('ai.providers.skybox.model_4');
+
+        if (! $this->isConfigured() || ($imageToPanorama && ! $model4)) {
             return [];
         }
 
-        $styles = Cache::remember('skybox:styles', now()->addHours(6), function (): array {
-            $response = $this->send(fn (PendingRequest $http) => $http->get('/skybox/styles'));
-            $items = $response->json('data') ?? $response->json() ?? [];
+        // Only the families list carries Model 4 styles; /skybox/styles stops at Model 3.
+        $styles = Cache::remember('skybox:style-families', now()->addHours(6), function (): array {
+            $response = $this->send(fn (PendingRequest $http) => $http->get('/skybox/families'));
+            $nodes = $response->json('data') ?? $response->json() ?? [];
+            $styles = [];
 
-            return array_values(array_map(fn (array $style): array => [
-                'id' => (int) $style['id'],
-                'name' => (string) ($style['name'] ?? 'Style '.$style['id']),
-                'model' => (string) ($style['model'] ?? ''),
-                'model_version' => (string) ($style['model_version'] ?? ''),
-                'max_prompt_length' => (int) ($style['max-char'] ?? 2000),
-                'max_negative_length' => (int) ($style['negative-text-max-char'] ?? 600),
-                'preview_url' => $style['image'] ?? null,
-            ], is_array($items) ? array_filter($items, 'is_array') : []));
+            foreach ($this->stylesIn(is_array($nodes) ? $nodes : []) as $style) {
+                $styles[(int) $style['id']] = [
+                    'id' => (int) $style['id'],
+                    'name' => (string) ($style['name'] ?? 'Style '.$style['id']),
+                    'model' => (string) ($style['model'] ?? ''),
+                    'model_version' => (string) ($style['model_version'] ?? ''),
+                    'max_prompt_length' => (int) ($style['max-char'] ?? 2000),
+                    'max_negative_length' => (int) ($style['negative-text-max-char'] ?? 600),
+                    'preview_url' => $style['image'] ?? null,
+                ];
+            }
+
+            // Newest model first, and photorealistic before artistic: the first
+            // style is the one used when nobody picks.
+            return array_values(collect($styles)->sortBy([
+                fn (array $a, array $b): int => (int) $b['model_version'] <=> (int) $a['model_version'],
+                fn (array $a, array $b): int => (int) (stripos($b['name'], 'photo') !== false) <=> (int) (stripos($a['name'], 'photo') !== false),
+            ])->all());
         });
 
         $list = array_map(fn (array $style): PanoramaStyle => new PanoramaStyle(
@@ -61,11 +74,32 @@ class SkyboxPanoramaProvider implements PanoramaGenerationProvider
             // Image2Pano is documented as requiring a Model 4 style.
             supportsImageToPanorama: $style['model_version'] === '4',
             previewUrl: $style['preview_url'],
-        ), $styles);
+        ), $model4 ? $styles : array_values(array_filter($styles, fn (array $style): bool => (int) $style['model_version'] < 4)));
 
         return array_values($imageToPanorama
             ? array_filter($list, fn (PanoramaStyle $style): bool => $style->supportsImageToPanorama)
             : $list);
+    }
+
+    /**
+     * Every style in the families tree, however deeply it is grouped.
+     *
+     * @param  array<array-key, mixed>  $nodes
+     * @return list<array<string, mixed>>
+     */
+    protected function stylesIn(array $nodes): array
+    {
+        $styles = [];
+
+        foreach (array_filter($nodes, 'is_array') as $node) {
+            if (isset($node['items']) && is_array($node['items'])) {
+                array_push($styles, ...$this->stylesIn($node['items']));
+            } elseif (isset($node['id'], $node['model_version'])) {
+                $styles[] = $node;
+            }
+        }
+
+        return $styles;
     }
 
     public function generate(string $prompt, ?string $negativePrompt, int $styleId, ?string $webhookUrl): PanoramaStatus
@@ -184,12 +218,15 @@ class SkyboxPanoramaProvider implements PanoramaGenerationProvider
             throw new ProviderException('Could not reach Skybox.', retryable: true, previous: $exception);
         }
 
-        if ($response->successful()) {
+        // Skybox reports some refusals as HTTP 200 with "success": false.
+        $refused = $response->json('success') === false;
+
+        if ($response->successful() && ! $refused) {
             return $response;
         }
 
-        $status = $response->status();
-        $detail = (string) ($response->json('error') ?? $response->json('message') ?? 'request failed');
+        $status = $refused ? (int) ($response->json('error_code') ?? 400) : $response->status();
+        $detail = (string) ($response->json('error') ?? $response->json('message') ?? $response->json('response') ?? 'request failed');
 
         throw new ProviderException(
             match (true) {

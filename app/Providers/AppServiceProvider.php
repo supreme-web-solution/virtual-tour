@@ -20,15 +20,18 @@ use App\Services\Image\OpenAIImageProvider;
 use App\Services\Media\CloudinaryMediaStorage;
 use App\Services\Music\FalMusicProvider;
 use App\Services\Panorama\SkyboxPanoramaProvider;
+use App\Services\Platform\PlatformSettings;
 use App\Services\Video\FalVideoProvider;
 use App\Services\Video\Render\FfmpegVideoRenderer;
 use App\Support\ProviderConfiguration;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -41,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ProviderConfiguration::class);
+        $this->app->singleton(PlatformSettings::class);
         $this->app->scoped(EntitlementService::class);
         $this->app->scoped(PublicUrl::class);
         $this->app->scoped(BrandPresenter::class);
@@ -62,6 +66,22 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Settings saved in the admin console override the server's. Skipped while
+        // config is being cached, so saved keys are never written into that file.
+        if (! $this->app->runningConsoleCommand('config:cache', 'optimize')) {
+            $this->app->make(PlatformSettings::class)->apply();
+        }
+
+        // Queue workers run for days: pick up changes before each job.
+        Queue::before(fn () => $this->app->make(PlatformSettings::class)->apply());
+
+        // Without Redis, Horizon cannot run: `composer run dev` then needs a plain
+        // worker on every queue the app uses, not only `default`.
+        if (config('queue.default') !== 'redis') {
+            DevCommands::except('horizon');
+            DevCommands::artisan('queue:listen --queue=default,ai-analysis,panorama,media,video-generation,imports,enhance,video-rendering,analytics --tries=1 --timeout=0', 'queue');
+        }
+
         $this->configureDefaults();
 
         // Platform administrators (admin console). Not a workspace role.

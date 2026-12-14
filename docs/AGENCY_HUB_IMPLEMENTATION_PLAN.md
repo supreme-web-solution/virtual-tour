@@ -85,7 +85,7 @@ Blueprint §4.5–4.6, Journey C.
 - **Portal is a private link, not a login** (changed from the plan): `/portal/{token}` per client, switched on, emailed, replaced or off from the client page. A `client` member role would have passed the workspace membership checks and risked exposing agency data. Draft tours are previewable only while a project is shared; deliverable links appear once Published or Delivered. Anyone holding the link can see it and approve.
 - **Moved on:** invoices and hosting renewal in the portal are Phase 8.
 
-## Phase 8 — Recurring revenue
+## Phase 8 — Recurring revenue ✅ (done)
 
 Blueprint §5.
 
@@ -93,13 +93,21 @@ Blueprint §5.
 - `invoices` / `payments` records; revenue dashboard (sales, MRR, outstanding, renewals, by category).
 - Collecting money from clients goes through a provider abstraction chosen per agency country — see decisions.
 
-## Phase 9 — Resource centre, admin and metrics
+## Phase 9 — Resource centre, admin and metrics ✅ (done)
 
 Blueprint §2.4, §9, §11.
 
 - `agency_resources` managed in /admin (guides, scripts, templates, calculators); agencies copy, edit and download them.
 - Admin: agencies list with agency stats, prospect-search usage, website templates, resource content.
 - Outcome metrics: activation rate, time to launch, prospects saved, proposal conversion, first paid project, **Time to First Client Revenue**.
+
+**How phases 8 and 9 were built (2026-12-14)**
+
+- One "Invoices" page: invoices, regular payments (hosting) and "How clients pay". `/billing` stays the agency's own platform plan.
+- No payment-provider integration. Agencies add their own payment link and bank details, clients pay them directly, and the agency marks the invoice paid. Automatic confirmation by provider webhooks would be a later step.
+- `billing:run` (daily) raises renewal invoices 7 days ahead, sends reminders 1 and 7 days after the due date, and pauses unpaid tours only if the agency switched that on.
+- Starter resources are inserted by the migration; admins edit them at /admin/resources. Figures are at /admin/agencies.
+- Navigation is now Find clients / Clients / Create / My business, the pipeline board sits inside Prospects, and the dashboard shows the next step to a first paid client.
 
 ## Later (P1 / P2 from the blueprint)
 

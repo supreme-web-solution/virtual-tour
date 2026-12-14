@@ -25,6 +25,8 @@ import {
 import { computed, ref } from 'vue';
 import type { Component } from 'vue';
 import AvatarChip from '@/components/AvatarChip.vue';
+import NextSteps from '@/components/NextSteps.vue';
+import type { NextStep } from '@/components/NextSteps.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { useCreateTour } from '@/composables/useCreateTour';
@@ -50,6 +52,7 @@ type Metrics = {
  * what needs attention, and a way in to create a tour from anywhere.
  */
 const props = defineProps<{
+    nextSteps: NextStep[];
     stats: {
         properties: number;
         media: number;
@@ -348,6 +351,8 @@ function shortDate(iso: string): string {
                 <code class="font-mono text-xs">.env</code>.
             </p>
         </div>
+
+        <NextSteps v-if="nextSteps.length" :steps="nextSteps" />
 
         <!-- Headline numbers -->
         <section

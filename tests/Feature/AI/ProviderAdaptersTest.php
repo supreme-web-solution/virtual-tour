@@ -7,6 +7,7 @@ use App\Services\Panorama\PanoramaStatus;
 use App\Services\Panorama\SkyboxPanoramaProvider;
 use App\Support\ProviderConfiguration;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -118,6 +119,13 @@ test('Skybox statuses are normalised and access errors explained', function () {
     expect(fn () => $provider->getStatus('44'))->toThrow(ProviderException::class, 'Standard or Business');
 });
 
+test('Skybox refusals sent with HTTP 200 are not retried', function () {
+    Http::fake(['backend.blockadelabs.com/*' => Http::response(['success' => false, 'response' => 'Access denied', 'error_code' => 403])]);
+
+    expect(fn () => (new SkyboxPanoramaProvider)->convertImageToPanorama('https://img.test/room.jpg', 'A loft', null, 157, null))
+        ->toThrow(fn (ProviderException $e) => expect($e->retryable)->toBeFalse() && expect($e->getMessage())->toContain('Standard or Business'));
+});
+
 test('Skybox webhooks require a valid, recent signature', function () {
     $provider = new SkyboxPanoramaProvider(app(ProviderConfiguration::class));
     $body = json_encode(['id' => 42, 'status' => 'complete', 'file_url' => 'https://b.test/pano.jpg']);
@@ -128,4 +136,22 @@ test('Skybox webhooks require a valid, recent signature', function () {
     expect($provider->parseWebhook($body, ['x-signature' => 'forged', 'x-timestamp' => (string) time()]))->toBeNull();
     expect($provider->parseWebhook($body, ['x-signature' => $signature, 'x-timestamp' => (string) (time() - 3600)]))->toBeNull();
     expect($provider->parseWebhook($body.' ', ['x-signature' => $signature, 'x-timestamp' => (string) time()]))->toBeNull();
+});
+
+test('Skybox styles come from the families tree, photorealistic Model 4 first', function () {
+    Cache::flush();
+    $style = fn (int $id, string $name, string $version): array => ['type' => 'style', 'id' => $id, 'name' => $name, 'model' => "Model {$version}", 'model_version' => $version];
+    Http::fake(['backend.blockadelabs.com/api/v1/skybox/families' => Http::response([
+        $style(44, 'Fantasy', '2'),
+        ['type' => 'family', 'id' => 1, 'name' => 'Realism', 'items' => [$style(156, 'Sky Dome (M4)', '4'), $style(157, 'Photorealistic (M4)', '4')]],
+    ])]);
+    $provider = new SkyboxPanoramaProvider;
+
+    expect(array_column($provider->styles(), 'id'))->toBe([157, 156, 44])
+        ->and(array_column($provider->styles(true), 'id'))->toBe([157, 156]);
+
+    // Without a plan that includes Model 4, none of it is offered.
+    config(['ai.providers.skybox.model_4' => false]);
+    expect(array_column($provider->styles(), 'id'))->toBe([44])
+        ->and($provider->styles(true))->toBe([]);
 });

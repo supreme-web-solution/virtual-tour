@@ -19,7 +19,8 @@ return [
      * Connection for long-running AI video and FFmpeg jobs (its retry_after
      * exceeds their timeouts). Tests set this to sync.
      */
-    'long_connection' => env('QUEUE_LONG_CONNECTION', 'redis-long'),
+    // Follows the default queue unless Redis is in use, so long jobs never wait on a queue nobody works.
+    'long_connection' => env('QUEUE_LONG_CONNECTION', env('QUEUE_CONNECTION', 'database') === 'redis' ? 'redis-long' : env('QUEUE_CONNECTION', 'database')),
 
     /*
     |--------------------------------------------------------------------------
@@ -46,7 +47,8 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            // Longer than the longest job (video rendering), or a paid AI job would run twice.
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 1900),
             'after_commit' => false,
         ],
 

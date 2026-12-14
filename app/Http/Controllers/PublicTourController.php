@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Entitlement;
+use App\Enums\HostingStatus;
 use App\Enums\TourVisibility;
 use App\Http\Middleware\HandleCustomDomain;
+use App\Models\HostingSubscription;
 use App\Models\VirtualTour;
 use App\Services\Billing\EntitlementService;
 use App\Services\Domains\BrandPresenter;
@@ -38,6 +40,11 @@ class PublicTourController extends Controller
         abort_if(($domain = HandleCustomDomain::current($request)) !== null && $domain->workspace_id !== $tour->workspace_id, 404);
 
         abort_unless($tour->isPublished(), 404);
+
+        // The agency paused this tour because its hosting was not paid.
+        if (HostingSubscription::where('virtual_tour_id', $tour->id)->where('status', HostingStatus::Suspended)->exists()) {
+            return Inertia::render('public/TourUnavailable', ['title' => $tour->title])->toResponse($request);
+        }
 
         if ($tour->visibility === TourVisibility::Private) {
             abort_unless($request->user()?->can('view', $tour), 404);

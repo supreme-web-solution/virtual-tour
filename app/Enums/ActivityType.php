@@ -21,6 +21,8 @@ enum ActivityType: string
     case ClientApproved = 'client_approved';
     case RevisionRequested = 'revision_requested';
     case ProjectRequest = 'project_request';
+    case InvoiceSent = 'invoice_sent';
+    case InvoicePaid = 'invoice_paid';
 
     public function label(): string
     {
@@ -39,6 +41,8 @@ enum ActivityType: string
             self::ClientApproved => 'Client approved',
             self::RevisionRequested => 'Changes requested',
             self::ProjectRequest => 'New project request',
+            self::InvoiceSent => 'Invoice sent',
+            self::InvoicePaid => 'Invoice paid',
         };
     }
 

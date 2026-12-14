@@ -130,7 +130,7 @@ class TourBuilder
      */
     public function photos(User $user, Collection $photos, ?int $propertyId, ?string $title = null, bool $convert = true): VirtualTour
     {
-        if (! $convert || ! $this->panoramaProvider->isConfigured()) {
+        if (! $convert || ! $this->canConvertPhotos()) {
             return $this->asScenes($user, $photos, $propertyId, $title);
         }
 
@@ -205,7 +205,7 @@ class TourBuilder
             throw ValidationException::withMessages(['image_urls' => __('Choose at least one photo for the tour.')]);
         }
 
-        $this->checkRoom($workspaceId, count($imageUrls), ($this->ai->isConfigured() ? $this->prices()['analysis'] : 0) + count($imageUrls) * $this->prices()['photo_scene']);
+        $this->checkRoom($workspaceId, count($imageUrls), $this->canConvertPhotos() ? ($this->ai->isConfigured() ? $this->prices()['analysis'] : 0) + count($imageUrls) * $this->prices()['photo_scene'] : 0);
 
         $tour = $this->newTour($user, (string) ($details['name'] ?? $import->page_title ?? __('Imported tour')), null, 'link', 'importing', count($imageUrls));
 
@@ -252,6 +252,13 @@ class TourBuilder
 
         if ($panoramas->isNotEmpty()) {
             $this->addPanoramaScenes($tour, $panoramas);
+        }
+
+        if ($photos->isNotEmpty() && ! $this->canConvertPhotos()) {
+            $this->addPanoramaScenes($tour, $photos);
+            $this->setState($tour, ['stage' => 'ready', 'total' => $assets->count()]);
+
+            return;
         }
 
         if ($photos->isEmpty()) {
@@ -613,6 +620,11 @@ class TourBuilder
         if (! $this->ai->isConfigured()) {
             throw ValidationException::withMessages(['mode' => __('AI planning is not set up yet. An administrator must add the OpenAI API key.')]);
         }
+    }
+
+    protected function canConvertPhotos(): bool
+    {
+        return $this->panoramaProvider->isConfigured() && (bool) config('ai.providers.skybox.model_4');
     }
 
     protected function requirePanoramas(): void

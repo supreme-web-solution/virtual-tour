@@ -103,6 +103,10 @@ return [
             'base_url' => 'https://backend.blockadelabs.com/api/v1',
             'timeout' => 30,
             'default_style_id' => env('SKYBOX_DEFAULT_STYLE_ID') ?: null,
+            // Model 4 styles, and with them photo-to-360, need a Skybox Standard or
+            // Business plan. When off, only Model 2/3 styles are offered and
+            // uploaded photos become tour scenes as they are.
+            'model_4' => (bool) env('SKYBOX_MODEL_4', false),
             // USD per Skybox credit on your plan (null = record credits only).
             'usd_per_credit' => env('SKYBOX_USD_PER_CREDIT') ?: null,
             // Fallback polling when webhooks are not delivered (e.g. local dev).

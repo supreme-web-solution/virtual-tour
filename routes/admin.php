@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\AgencyController;
+use App\Http\Controllers\Admin\AgencyResourceController;
 use App\Http\Controllers\Admin\CloudflareHostnameController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\CreditController;
@@ -8,11 +10,13 @@ use App\Http\Controllers\Admin\FailedJobController;
 use App\Http\Controllers\Admin\GenerationController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TourReportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WorkspaceController;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -35,10 +39,22 @@ Route::middleware(['auth', 'verified', 'can:admin'])->prefix('admin')->name('adm
     Route::delete('workspaces/{workspace}/subscription', [SubscriptionController::class, 'destroy'])->name('workspaces.subscription.destroy');
     Route::post('workspaces/{workspace}/credits', [CreditController::class, 'store'])->middleware('throttle:30,1')->name('workspaces.credits.store');
 
+    // Keys and prices: the password is asked again before this page opens.
+    Route::middleware(RequirePassword::class)->group(function () {
+        Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::post('settings/test-email', [SettingsController::class, 'testEmail'])->middleware('throttle:5,1')->name('settings.test-email');
+        Route::put('settings/{group}', [SettingsController::class, 'update'])->name('settings.update');
+        Route::delete('settings/{group}', [SettingsController::class, 'destroy'])->name('settings.destroy');
+        Route::post('settings/{group}/test', [SettingsController::class, 'test'])->middleware('throttle:20,1')->name('settings.test');
+    });
+
     Route::resource('plans', PlanController::class)->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('cloudflare-hostnames', [CloudflareHostnameController::class, 'index'])->name('cloudflare-hostnames.index');
     Route::delete('cloudflare-hostnames/{hostnameId}', [CloudflareHostnameController::class, 'destroy'])->name('cloudflare-hostnames.destroy');
+
+    Route::get('agencies', AgencyController::class)->name('agencies');
+    Route::resource('resources', AgencyResourceController::class)->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('content', [ContentController::class, 'index'])->name('content.index');
     Route::get('reports', [TourReportController::class, 'index'])->name('reports.index');

@@ -38,10 +38,10 @@ withDefaults(
             </div>
         </div>
         <div
-            v-if="$slots.actions"
+            v-if="$slots.actions || $slots.default"
             class="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap xl:justify-end"
         >
-            <slot name="actions" />
+            <slot name="actions"><slot /></slot>
         </div>
     </div>
 </template>

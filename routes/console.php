@@ -5,6 +5,7 @@ use App\Jobs\Panorama\PollPanoramaGeneration;
 use App\Models\AiGeneration;
 use App\Models\User;
 use App\Models\WorkspaceDomain;
+use App\Services\Agency\Billing;
 use App\Services\AI\GenerationLifecycle;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Cloudflare\SyncCloudflareHostname;
@@ -148,6 +149,17 @@ Artisan::command('domains:refresh-cloudflare', function (SyncCloudflareHostname 
 })->purpose('Refresh pending Cloudflare custom hostnames');
 
 Schedule::command('domains:refresh-cloudflare')->everyMinute()->withoutOverlapping();
+
+/*
+ * Agencies' own billing: renewal invoices, overdue reminders and pausing
+ * hosting that has gone unpaid.
+ */
+Artisan::command('billing:run', function (Billing $billing) {
+    $result = $billing->run();
+    $this->info("Invoiced {$result['invoiced']}, reminded {$result['reminded']}, suspended {$result['suspended']}.");
+})->purpose('Raise renewal invoices, send reminders and suspend unpaid hosting');
+
+Schedule::command('billing:run')->dailyAt('08:00')->withoutOverlapping();
 
 /*
  * Safety net for credits: an AI job that was queued but never started (for

@@ -33,6 +33,7 @@ class PlanController extends Controller
                 'workspaces' => (int) ($counts[$plan->id] ?? 0),
             ])->values(),
             'entitlementDefinitions' => $this->definitions(),
+            'currencies' => config('agency.currencies'),
             'defaults' => [
                 'currency' => config('plans.currency', 'USD'),
                 'entitlements' => config('plans.defaults.0.entitlements', config('plans.unlimited')),
@@ -124,13 +125,14 @@ class PlanController extends Controller
     }
 
     /**
-     * @return list<array{key: string, label: string, feature: bool}>
+     * @return list<array{key: string, label: string, help: string, feature: bool}>
      */
     protected function definitions(): array
     {
         return array_map(fn (Entitlement $entitlement): array => [
             'key' => $entitlement->value,
             'label' => $entitlement->label().($entitlement === Entitlement::StorageMb ? ' (MB)' : ''),
+            'help' => $entitlement->help(),
             'feature' => $entitlement->isFeature(),
         ], Entitlement::cases());
     }

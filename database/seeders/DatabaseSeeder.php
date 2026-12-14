@@ -17,6 +17,11 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(PlanSeeder::class);
 
+        // Never outside a developer machine: this account has a known password.
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
+
         // Local test login: test@example.com / password (see UserFactory).
         // The test user is also a platform administrator.
         User::factory()->withWorkspace()->create([

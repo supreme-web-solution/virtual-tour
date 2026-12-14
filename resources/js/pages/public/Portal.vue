@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { HostingRow, InvoiceRow } from '@/components/billing/types';
 import { Head, useForm } from '@inertiajs/vue3';
 import {
     Check,
@@ -19,7 +20,7 @@ import type {
     ProjectStatus,
 } from '@/components/projects/status';
 import type { ProposalAgency } from '@/components/proposals/types';
-import { timeAgo } from '@/lib/format';
+import { timeAgo, formatDate, formatMoney } from '@/lib/format';
 import portalRoutes from '@/routes/portal';
 
 /**
@@ -52,6 +53,8 @@ const props = defineProps<{
     client: { name: string; contact_name: string | null };
     projects: Project[];
     tours: Tour[];
+    invoices: InvoiceRow[];
+    hosting: HostingRow[];
     token: string;
     preview: boolean;
 }>();
@@ -496,6 +499,58 @@ function day(value: string): string {
                                 ><ExternalLink class="size-4" /> Open</a
                             >
                         </span>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="invoices.length || hosting.length"
+                class="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200"
+            >
+                <h2 class="text-lg font-semibold text-slate-900">Payments</h2>
+                <p v-for="item in hosting" :key="item.id" class="text-sm">
+                    {{ item.name }}:
+                    {{ formatMoney(item.price_cents, item.currency) }} every
+                    {{ item.billing === 'yearly' ? 'year' : 'month' }}, next due
+                    {{ formatDate(item.next_renewal_on) }}
+                    <strong v-if="item.status === 'suspended'"
+                        >(paused until paid)</strong
+                    >
+                </p>
+                <ul class="divide-y divide-slate-100">
+                    <li
+                        v-for="invoice in invoices"
+                        :key="invoice.id"
+                        class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                    >
+                        <span
+                            >{{ invoice.number }} ·
+                            {{
+                                formatMoney(
+                                    invoice.total_cents,
+                                    invoice.currency,
+                                )
+                            }}
+                            ·
+                            {{
+                                invoice.status === 'paid'
+                                    ? 'paid'
+                                    : `due ${formatDate(invoice.due_on)}`
+                            }}</span
+                        >
+                        <a
+                            :href="invoice.url"
+                            :class="
+                                invoice.status === 'paid'
+                                    ? secondaryClass
+                                    : primaryClass
+                            "
+                            >{{
+                                invoice.status === 'paid'
+                                    ? 'Receipt'
+                                    : 'View and pay'
+                            }}</a
+                        >
                     </li>
                 </ul>
             </section>

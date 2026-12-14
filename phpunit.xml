@@ -29,6 +29,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="QUEUE_LONG_CONNECTION" value="sync"/>
+        <env name="SKYBOX_MODEL_4" value="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="CLOUDINARY_CLOUD_NAME" value=""/>
         <env name="CLOUDINARY_API_KEY" value=""/>

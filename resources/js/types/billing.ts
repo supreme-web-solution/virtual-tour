@@ -18,6 +18,7 @@ export type EntitlementSummary = {
 export type EntitlementDefinition = {
     key: string;
     label: string;
+    help: string;
     feature: boolean;
 };
 
@@ -59,4 +60,34 @@ export type SubscriptionItem = {
     assigned_by: string | null;
     notes: string | null;
     created_at: string | null;
+};
+
+export type SettingsField = {
+    name: string;
+    label: string;
+    type:
+        | 'secret'
+        | 'text'
+        | 'email'
+        | 'select'
+        | 'toggle'
+        | 'number'
+        | 'decimal';
+    help: string;
+    options: { value: string; label: string }[];
+    value: string | boolean;
+    hint: string | null;
+};
+
+export type SettingsGroup = {
+    id: string;
+    tab: 'services' | 'email' | 'limits';
+    title: string;
+    description: string;
+    link: string | null;
+    required: boolean;
+    testable: boolean;
+    connected: boolean;
+    saved_here: boolean;
+    fields: SettingsField[];
 };

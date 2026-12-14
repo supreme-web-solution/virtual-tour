@@ -3,10 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AssetType;
+use App\Enums\InvoiceStatus;
+use App\Enums\ProposalStatus;
 use App\Enums\TourStatus;
+use App\Enums\WorkspaceMode;
 use App\Models\ActivityLog;
+use App\Models\AgencyWebsite;
+use App\Models\Invoice;
 use App\Models\MediaAsset;
+use App\Models\Project;
 use App\Models\Property;
+use App\Models\Proposal;
+use App\Models\Prospect;
+use App\Models\ServicePackage;
 use App\Models\TourLead;
 use App\Models\TourScene;
 use App\Models\TourVisit;
@@ -49,6 +58,7 @@ class DashboardController extends Controller
         $workspaceId = (int) $workspaceId;
 
         return Inertia::render('Dashboard', [
+            'nextSteps' => $this->nextSteps($user),
             'insights' => $this->insights($analytics, $workspaceId),
             'topTours' => $this->topTours($workspaceId),
             'recentLeads' => TourLead::where('workspace_id', $workspaceId)
@@ -115,6 +125,37 @@ class DashboardController extends Controller
                 'uploadMedia' => $user->can('create', MediaAsset::class),
             ],
         ]);
+    }
+
+    /**
+     * The path to an agency's first paid client, ticked off as it happens.
+     * Empty for creator workspaces and once every step is done.
+     *
+     * @return list<array{key: string, title: string, hint: string, url: string, done: bool}>
+     */
+    protected function nextSteps(User $user): array
+    {
+        $workspace = $user->currentWorkspace;
+
+        if ($workspace === null || $workspace->mode !== WorkspaceMode::Agency) {
+            return [];
+        }
+
+        $id = $workspace->id;
+        $steps = [
+            ['website', __('Publish your website'), __('So businesses can check you out.'), route('website.edit'), AgencyWebsite::where('workspace_id', $id)->whereNotNull('published_at')->exists()],
+            ['services', __('Set your prices'), __('Add the services you sell.'), route('packages.index'), ServicePackage::where('workspace_id', $id)->exists()],
+            ['prospects', __('Find businesses to sell to'), __('Search your area and save the good ones.'), route('discover.index'), Prospect::where('workspace_id', $id)->exists()],
+            ['proposal', __('Send a proposal'), __('Turn an interested business into an offer.'), route('proposals.index'), Proposal::where('workspace_id', $id)->where('status', '!=', ProposalStatus::Draft)->exists()],
+            ['project', __('Deliver a project'), __('Build the tour and get it approved.'), route('projects.index'), Project::where('workspace_id', $id)->whereNotNull('approved_at')->exists()],
+            ['paid', __('Get paid'), __('Send an invoice and mark it paid.'), route('invoices.index'), Invoice::where('workspace_id', $id)->where('status', InvoiceStatus::Paid)->exists()],
+        ];
+
+        if (collect($steps)->every(fn (array $step): bool => $step[4])) {
+            return [];
+        }
+
+        return array_map(fn (array $step): array => ['key' => $step[0], 'title' => $step[1], 'hint' => $step[2], 'url' => $step[3], 'done' => $step[4]], $steps);
     }
 
     /**

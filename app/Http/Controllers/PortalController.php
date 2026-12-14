@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\HostingStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\ProjectStatus;
 use App\Models\Client;
+use App\Models\HostingSubscription;
+use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\ProjectMessage;
 use App\Models\VirtualTour;
@@ -64,6 +68,10 @@ class PortalController extends Controller
             'client' => ['name' => $client->name, 'contact_name' => $client->contact_name],
             'projects' => $projects,
             'tours' => $tours->where('live', true)->values(),
+            'invoices' => Invoice::where('client_id', $client->id)->where('status', '!=', InvoiceStatus::Void)->latest('id')->limit(50)->get()
+                ->map(fn (Invoice $invoice): array => $invoice->toRow()),
+            'hosting' => HostingSubscription::where('client_id', $client->id)->where('status', '!=', HostingStatus::Cancelled)->orderBy('next_renewal_on')->get()
+                ->map(fn (HostingSubscription $item): array => $item->toRow()),
             'token' => $token,
             'preview' => $isTeam,
         ]);

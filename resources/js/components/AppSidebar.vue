@@ -6,23 +6,26 @@ import {
     Clapperboard,
     Coins,
     CreditCard,
+    Briefcase,
     FileText,
     Flag,
     Gauge,
     Globe,
     Images,
     KeyRound,
+    LibraryBig,
     LayoutGrid,
     Orbit,
     Package,
-    Columns3,
     FileSignature,
     FolderKanban,
     Radar,
+    Receipt,
     Target,
     UserCheck,
     Palette,
     Server,
+    SlidersHorizontal,
     TriangleAlert,
     UserCog,
     Users,
@@ -49,6 +52,7 @@ import apiTokens from '@/routes/api-tokens';
 import analytics from '@/routes/analytics';
 import billing from '@/routes/billing';
 import brand from '@/routes/brand';
+import invoices from '@/routes/invoices';
 import media from '@/routes/media';
 import properties from '@/routes/properties';
 import team from '@/routes/team';
@@ -58,9 +62,9 @@ import website from '@/routes/website';
 import clients from '@/routes/clients';
 import packages from '@/routes/packages';
 import discover from '@/routes/discover';
-import pipeline from '@/routes/pipeline';
 import projects from '@/routes/projects';
 import proposals from '@/routes/proposals';
+import resources from '@/routes/resources';
 import prospects from '@/routes/prospects';
 import type { NavItem } from '@/types';
 
@@ -69,6 +73,9 @@ const page = usePage();
 const homeNavItems: NavItem[] = [
     { title: 'Dashboard', href: dashboard(), icon: LayoutGrid, exact: true },
 ];
+
+// Creator mode is just the tour maker; agency mode adds the business side.
+const isAgency = computed(() => page.props.workspace?.mode !== 'creator');
 
 // The work: tours, then everything made from them.
 const createNavItems = computed<NavItem[]>(() => [
@@ -80,32 +87,38 @@ const createNavItems = computed<NavItem[]>(() => [
     { title: 'Media library', href: media.index(), icon: Images },
 ]);
 
-// The agency side: winning and keeping clients. Hidden in creator mode.
-const sellNavItems = computed<NavItem[]>(() =>
-    page.props.workspace?.mode === 'creator'
-        ? []
-        : [
-              { title: 'Find businesses', href: discover.index(), icon: Radar },
-              { title: 'Prospects', href: prospects.index(), icon: Target },
-              { title: 'Pipeline', href: pipeline.index(), icon: Columns3 },
-              {
-                  title: 'Proposals',
-                  href: proposals.index(),
-                  icon: FileSignature,
-              },
-              { title: 'Clients', href: clients.index(), icon: UserCheck },
-              { title: 'Projects', href: projects.index(), icon: FolderKanban },
+// Winning work, in the order it happens. The pipeline board sits inside
+// Prospects.
+const findNavItems: NavItem[] = [
+    { title: 'Find businesses', href: discover.index(), icon: Radar },
+    { title: 'Prospects', href: prospects.index(), icon: Target },
+    { title: 'Proposals', href: proposals.index(), icon: FileSignature },
+];
+
+// Looking after the work once it is won.
+const clientNavItems: NavItem[] = [
+    { title: 'Clients', href: clients.index(), icon: UserCheck },
+    { title: 'Projects', href: projects.index(), icon: FolderKanban },
+    { title: 'Invoices', href: invoices.index(), icon: Receipt },
+];
+
+const businessNavItems = computed<NavItem[]>(() => [
+    ...(page.props.workspace?.can?.manage
+        ? [{ title: 'Website', href: website.edit(), icon: Globe }]
+        : []),
+    ...(isAgency.value
+        ? [
               {
                   title: 'Services & pricing',
                   href: packages.index(),
                   icon: Package,
               },
-          ],
-);
-
-const growNavItems = computed<NavItem[]>(() => [
-    ...(page.props.workspace?.can?.manage
-        ? [{ title: 'Website', href: website.edit(), icon: Globe }]
+              {
+                  title: 'Resources',
+                  href: resources.index(),
+                  icon: LibraryBig,
+              },
+          ]
         : []),
     { title: 'Analytics', href: analytics.index(), icon: BarChart3 },
 ]);
@@ -138,11 +151,23 @@ const workspaceNavItems = computed<NavItem[]>(() => [
 
 const isAdmin = computed(() => page.props.auth.user?.is_admin === true);
 
+// Running the business side of the platform.
 const adminNavItems: NavItem[] = [
     { title: 'Overview', href: admin.dashboard(), icon: Gauge, exact: true },
+    {
+        title: 'Settings',
+        href: admin.settings.index(),
+        icon: SlidersHorizontal,
+    },
+    { title: 'Plans', href: admin.plans.index(), icon: Package },
+    { title: 'Agencies', href: admin.agencies(), icon: Briefcase },
     { title: 'Workspaces', href: admin.workspaces.index(), icon: Building2 },
     { title: 'Users', href: admin.users.index(), icon: UserCog },
-    { title: 'Plans', href: admin.plans.index(), icon: Package },
+    { title: 'Resources', href: admin.resources.index(), icon: LibraryBig },
+];
+
+// Keeping an eye on what is happening.
+const monitorNavItems: NavItem[] = [
     { title: 'Content', href: admin.content.index(), icon: FileText },
     { title: 'Reports', href: admin.reports.index(), icon: Flag },
     { title: 'AI generations', href: admin.generations.index(), icon: Wand2 },
@@ -176,22 +201,23 @@ const adminNavItems: NavItem[] = [
             class="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
             <NavMain label="Home" :items="homeNavItems" />
+            <template v-if="isAgency">
+                <NavMain label="Find clients" :items="findNavItems" />
+                <NavMain label="Clients" :items="clientNavItems" />
+            </template>
             <NavMain label="Create" :items="createNavItems" />
             <NavMain
-                v-if="sellNavItems.length"
-                label="Sell"
-                :items="sellNavItems"
+                :label="isAgency ? 'My business' : 'Grow'"
+                :items="businessNavItems"
             />
-            <NavMain label="Grow" :items="growNavItems" />
-            <NavMain v-if="isAdmin" label="Admin" :items="adminNavItems" />
+            <NavMain label="Workspace" :items="workspaceNavItems" />
+            <template v-if="isAdmin">
+                <NavMain label="Admin" :items="adminNavItems" />
+                <NavMain label="Admin · Monitoring" :items="monitorNavItems" />
+            </template>
         </SidebarContent>
 
         <SidebarFooter>
-            <NavMain
-                label="Workspace"
-                :items="workspaceNavItems"
-                class="px-0 py-0"
-            />
             <WorkspaceSwitcher />
             <NavUser />
         </SidebarFooter>

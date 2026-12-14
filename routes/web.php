@@ -18,6 +18,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscoveryController;
 use App\Http\Controllers\GoogleConnectionController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\MediaAssetController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OutreachController;
@@ -29,9 +30,11 @@ use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyImportController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\PublicProposalController;
 use App\Http\Controllers\PublicTourController;
 use App\Http\Controllers\PublicTourEngagementController;
+use App\Http\Controllers\ResourceController;
 use App\Http\Controllers\ServicePackageController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TourCreateController;
@@ -113,6 +116,18 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::post('clients/{client}/activities', [CrmActivityController::class, 'storeForClient'])->name('clients.activities.store');
 
     Route::post('clients/{client}/portal', ClientPortalController::class)->middleware('throttle:10,1')->name('clients.portal');
+
+    Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::post('invoices', [InvoiceController::class, 'store'])->middleware('throttle:30,1')->name('invoices.store');
+    Route::put('invoices/settings', [InvoiceController::class, 'settings'])->name('invoices.settings');
+    Route::post('invoices/{invoice}/send', [InvoiceController::class, 'send'])->middleware('throttle:20,1')->name('invoices.send');
+    Route::post('invoices/{invoice}/paid', [InvoiceController::class, 'paid'])->name('invoices.paid');
+    Route::post('invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');
+    Route::post('hosting', [InvoiceController::class, 'storeHosting'])->name('hosting.store');
+    Route::patch('hosting/{hosting}', [InvoiceController::class, 'updateHosting'])->name('hosting.update');
+    Route::delete('hosting/{hosting}', [InvoiceController::class, 'destroyHosting'])->name('hosting.destroy');
+
+    Route::get('resources', ResourceController::class)->name('resources.index');
 
     Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
@@ -297,6 +312,11 @@ Route::post('proposal/{token}/accept', [PublicProposalController::class, 'accept
 Route::post('proposal/{token}/decline', [PublicProposalController::class, 'decline'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('proposals.public.decline');
 
 // A client's private portal (the token in the link is random).
+Route::prefix('invoice/{token}')->where(['token' => '[A-Za-z0-9]{40}'])->middleware('throttle:60,1')->name('invoices.')->group(function () {
+    Route::get('/', [PublicInvoiceController::class, 'show'])->name('public');
+    Route::get('pdf', [PublicInvoiceController::class, 'pdf'])->name('public.pdf');
+});
+
 Route::prefix('portal/{token}')->where(['token' => '[A-Za-z0-9]{40}'])->middleware('throttle:60,1')->name('portal.')->group(function () {
     Route::get('/', [PortalController::class, 'show'])->name('show');
     Route::get('tours/{tour}', [PortalController::class, 'tour'])->name('tour');

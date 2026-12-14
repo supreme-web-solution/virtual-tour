@@ -51,6 +51,7 @@ class Workspace extends Model
             'is_personal' => 'boolean',
             'mode' => WorkspaceMode::class,
             'agency_profile' => 'array',
+            'payment_settings' => 'array',
             'onboarded_at' => 'datetime',
             'branding' => 'array',
             'channel_enabled' => 'boolean',

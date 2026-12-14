@@ -10,6 +10,7 @@ import {
     Mail,
     Pencil,
     Plus,
+    Receipt,
     Send,
     Trash2,
 } from '@lucide/vue';
@@ -32,6 +33,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { timeAgo } from '@/lib/format';
 import clientRoutes from '@/routes/clients';
+import invoiceRoutes from '@/routes/invoices';
 import projectRoutes from '@/routes/projects';
 import proposalRoutes from '@/routes/proposals';
 import propertyRoutes from '@/routes/properties';
@@ -204,6 +206,16 @@ function destroy(): void {
                 <Button v-if="canEdit" @click="reviewOpen = true"
                     ><Send /> Request approval</Button
                 >
+                <Button v-if="canEdit" variant="outline" as-child>
+                    <Link
+                        :href="
+                            invoiceRoutes.index.url({
+                                query: { project: project.id },
+                            })
+                        "
+                        ><Receipt /> Create invoice</Link
+                    >
+                </Button>
                 <Button
                     v-if="canEdit"
                     variant="ghost"

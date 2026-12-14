@@ -292,6 +292,18 @@ test('without AI 360° generation, photos become scenes as they are, for free', 
         ->and($this->credits->available($this->workspace->id))->toBe(30);
 });
 
+test('when the Skybox plan has no Model 4, photos become scenes as they are', function () {
+    config(['ai.providers.skybox.model_4' => false]);
+
+    $this->actingAs($this->owner)
+        ->postJson(route('tours.create.photos'), ['photo_ids' => photosIn($this->workspace, 2)])
+        ->assertCreated()
+        ->assertJsonPath('tour.stage', 'ready')
+        ->assertJsonPath('tour.scene_count', 2);
+
+    expect(AiGeneration::count())->toBe(0);
+});
+
 test('photos can opt out of 360° conversion', function () {
     $this->actingAs($this->owner)
         ->postJson(route('tours.create.photos'), ['photo_ids' => photosIn($this->workspace, 2), 'convert' => false])
