@@ -84,6 +84,7 @@ class HandleInertiaRequests extends Middleware
             'id' => $workspace->ulid,
             'name' => $workspace->name,
             'role' => $role->value,
+            'mode' => $workspace->mode->value,
             'credits' => app(CreditService::class)->available($workspace->id),
             'can' => [
                 'edit' => $role->canEdit(),

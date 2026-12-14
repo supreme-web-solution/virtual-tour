@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceDomain;
 use App\Services\ActivityLogger;
+use App\Services\Agency\SiteAddress;
 use App\Services\Billing\EntitlementService;
 use App\Services\Cloudflare\SyncCloudflareHostname;
 use App\Services\Domains\BrandPresenter;
@@ -137,6 +138,7 @@ class BrandController extends Controller
             'channel_slug' => [
                 'nullable', 'string', 'min:3', 'max:40', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
                 Rule::unique('workspaces', 'channel_slug')->ignore($workspace->id),
+                app(SiteAddress::class)->rule(),
                 Rule::requiredIf($request->boolean('channel_enabled')),
             ],
         ], ['channel_slug.required' => __('Choose the address of your channel page.')]);

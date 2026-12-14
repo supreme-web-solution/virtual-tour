@@ -23,7 +23,16 @@ class WorkspaceFactory extends Factory
             'name' => fake()->company(),
             'owner_id' => User::factory(),
             'is_personal' => false,
+            'onboarded_at' => now(),
         ];
+    }
+
+    /**
+     * A workspace whose owner hasn't finished the agency setup wizard.
+     */
+    public function needsOnboarding(): static
+    {
+        return $this->state(fn (array $attributes) => ['onboarded_at' => null]);
     }
 
     /**

@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property string $ulid
  * @property int $workspace_id
+ * @property int|null $client_id
  * @property int|null $created_by
  * @property string $name
  * @property string $slug
@@ -179,5 +180,13 @@ class Property extends Model
         $parts = array_filter([$this->city, $this->region, $this->country]);
 
         return $parts === [] ? null : implode(', ', $parts);
+    }
+
+    /**
+     * @return BelongsTo<Client, $this>
+     */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
     }
 }

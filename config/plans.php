@@ -28,6 +28,7 @@ return [
         'storage_mb' => null,
         'team_members' => null,
         'videos_per_month' => null,
+        'prospect_searches_per_month' => null,
         'monthly_credits' => 0,
         'video_studio' => true,
         'remove_branding' => true,
@@ -48,7 +49,7 @@ return [
             'is_default' => true,
             'entitlements' => [
                 'properties' => 1, 'tours' => 1, 'scenes_per_tour' => 10, 'storage_mb' => 500,
-                'team_members' => 1, 'videos_per_month' => 1, 'monthly_credits' => 10,
+                'team_members' => 1, 'videos_per_month' => 1, 'prospect_searches_per_month' => 3, 'monthly_credits' => 10,
                 'video_studio' => true, 'remove_branding' => false, 'advanced_analytics' => false,
                 'custom_domain' => false, 'api_access' => false,
             ],
@@ -60,7 +61,7 @@ return [
             'price_monthly' => 2900,
             'entitlements' => [
                 'properties' => 10, 'tours' => 10, 'scenes_per_tour' => 30, 'storage_mb' => 5_000,
-                'team_members' => 3, 'videos_per_month' => 10, 'monthly_credits' => 100,
+                'team_members' => 3, 'videos_per_month' => 10, 'prospect_searches_per_month' => 30, 'monthly_credits' => 100,
                 'video_studio' => true, 'remove_branding' => false, 'advanced_analytics' => false,
                 'custom_domain' => false, 'api_access' => false,
             ],
@@ -72,7 +73,7 @@ return [
             'price_monthly' => 9900,
             'entitlements' => [
                 'properties' => 100, 'tours' => 100, 'scenes_per_tour' => 80, 'storage_mb' => 50_000,
-                'team_members' => 10, 'videos_per_month' => 50, 'monthly_credits' => 500,
+                'team_members' => 10, 'videos_per_month' => 50, 'prospect_searches_per_month' => 150, 'monthly_credits' => 500,
                 'video_studio' => true, 'remove_branding' => true, 'advanced_analytics' => true,
                 'custom_domain' => true, 'api_access' => false, 'street_view' => true,
             ],
@@ -84,7 +85,7 @@ return [
             'price_monthly' => null,
             'entitlements' => [
                 'properties' => null, 'tours' => null, 'scenes_per_tour' => null, 'storage_mb' => null,
-                'team_members' => null, 'videos_per_month' => null, 'monthly_credits' => 2000,
+                'team_members' => null, 'videos_per_month' => null, 'prospect_searches_per_month' => 500, 'monthly_credits' => 2000,
                 'video_studio' => true, 'remove_branding' => true, 'advanced_analytics' => true,
                 'custom_domain' => true, 'api_access' => true, 'tracking_scripts' => true, 'street_view' => true,
             ],

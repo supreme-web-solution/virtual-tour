@@ -8,6 +8,7 @@ use App\Models\VideoProject;
 use App\Models\VirtualTour;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * The public channel: a searchable gallery of a workspace's public tours and
@@ -21,7 +22,7 @@ class ChannelPresenter
     public function __construct(protected BrandPresenter $brands, protected PublicUrl $urls) {}
 
     /**
-     * @return array<string, mixed>
+     * @return array{brand: array{name: string, logo_url: string|null, primary_color: string|null, website: string|null, white_label: bool, site_name: string}, tours: Collection<int, array{id: string, title: string, description: string|null, location: string|null, cover_url: string|null, scenes_count: int, views: int, url: string}>, videos: Collection<int, array{id: string, title: string, poster_url: string|null, views: int, url: string}>, totals: array{tours: int, videos: int}, filters: array{q: string, sort: string, tab: string}, siteName: string}
      */
     public function page(Workspace $workspace, Request $request): array
     {

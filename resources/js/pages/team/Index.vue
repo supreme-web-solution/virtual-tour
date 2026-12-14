@@ -16,6 +16,7 @@ import {
     Pencil,
     Send,
     Shield,
+    Trash2,
     UserPlus,
     Users,
 } from '@lucide/vue';
@@ -42,6 +43,7 @@ import { accents } from '@/lib/accent';
 import type { Accent } from '@/lib/accent';
 import { formatDate, timeAgo } from '@/lib/format';
 import team from '@/routes/team';
+import workspaceRoutes from '@/routes/workspaces';
 import invitationRoutes from '@/routes/team/invitations';
 import memberRoutes from '@/routes/team/members';
 import type { Option, Paginated } from '@/types';
@@ -154,6 +156,16 @@ const inviteForm = useForm({
 const roleError = ref<string | null>(null);
 const inviteOpen = ref(false);
 const renameOpen = ref(false);
+
+const deleteOpen = ref(false);
+const deleteForm = useForm({ name: '' });
+const canDelete = computed(
+    () => props.myRole === 'owner' && !props.workspaceInfo.is_personal,
+);
+
+function deleteWorkspace(): void {
+    deleteForm.submit(workspaceRoutes.destroy(props.workspaceInfo.id));
+}
 
 function rename(): void {
     if (nameForm.name.trim() && nameForm.name !== props.workspaceInfo.name) {
@@ -540,6 +552,71 @@ function activityLook(action: string): { icon: LucideIcon; tone: Accent } {
                 <PaginationLinks :paginator="activity" />
             </div>
         </section>
+
+        <section
+            v-if="canDelete"
+            class="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+        >
+            <div>
+                <h2 class="text-sm font-semibold">Delete this workspace</h2>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Removes {{ workspaceInfo.name }} with all its tours,
+                    properties, media and videos for everyone. This can’t be
+                    undone.
+                </p>
+            </div>
+            <Button
+                variant="destructive"
+                class="shrink-0"
+                @click="(deleteForm.reset(), (deleteOpen = true))"
+            >
+                <Trash2 /> Delete workspace
+            </Button>
+        </section>
+
+        <Dialog v-model:open="deleteOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Delete {{ workspaceInfo.name }}?</DialogTitle>
+                    <DialogDescription>
+                        Everything in this workspace is deleted for every
+                        member, including uploaded files. Type the workspace
+                        name to confirm.
+                    </DialogDescription>
+                </DialogHeader>
+                <form class="grid gap-4" @submit.prevent="deleteWorkspace">
+                    <div class="grid gap-2">
+                        <Label for="delete-workspace-name"
+                            >Workspace name</Label
+                        >
+                        <Input
+                            id="delete-workspace-name"
+                            v-model="deleteForm.name"
+                            :placeholder="workspaceInfo.name"
+                            autocomplete="off"
+                        />
+                        <InputError :message="deleteForm.errors.name" />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            @click="deleteOpen = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            :disabled="
+                                deleteForm.processing ||
+                                deleteForm.name.trim() !== workspaceInfo.name
+                            "
+                            >Delete workspace</Button
+                        >
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
 
         <!-- Invite modal -->
         <Dialog v-model:open="inviteOpen">

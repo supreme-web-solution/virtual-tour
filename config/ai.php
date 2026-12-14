@@ -29,6 +29,14 @@ return [
             'label' => 'AI listing import',
             'credits' => (int) env('CREDITS_LISTING_EXTRACTION', 1),
         ],
+        'sales_message' => [
+            'label' => 'AI sales message',
+            'credits' => (int) env('CREDITS_SALES_MESSAGE', 1),
+        ],
+        'proposal' => [
+            'label' => 'AI proposal',
+            'credits' => (int) env('CREDITS_PROPOSAL', 2),
+        ],
         'photo_enhance' => [
             'label' => 'AI photo enhancement',
             'credits' => (int) env('CREDITS_PHOTO_ENHANCE', 3),

@@ -15,6 +15,12 @@ import {
     LayoutGrid,
     Orbit,
     Package,
+    Columns3,
+    FileSignature,
+    FolderKanban,
+    Radar,
+    Target,
+    UserCheck,
     Palette,
     Server,
     TriangleAlert,
@@ -48,6 +54,14 @@ import properties from '@/routes/properties';
 import team from '@/routes/team';
 import tours from '@/routes/tours';
 import videos from '@/routes/videos';
+import website from '@/routes/website';
+import clients from '@/routes/clients';
+import packages from '@/routes/packages';
+import discover from '@/routes/discover';
+import pipeline from '@/routes/pipeline';
+import projects from '@/routes/projects';
+import proposals from '@/routes/proposals';
+import prospects from '@/routes/prospects';
 import type { NavItem } from '@/types';
 
 const page = usePage();
@@ -66,9 +80,35 @@ const createNavItems = computed<NavItem[]>(() => [
     { title: 'Media library', href: media.index(), icon: Images },
 ]);
 
-const growNavItems: NavItem[] = [
+// The agency side: winning and keeping clients. Hidden in creator mode.
+const sellNavItems = computed<NavItem[]>(() =>
+    page.props.workspace?.mode === 'creator'
+        ? []
+        : [
+              { title: 'Find businesses', href: discover.index(), icon: Radar },
+              { title: 'Prospects', href: prospects.index(), icon: Target },
+              { title: 'Pipeline', href: pipeline.index(), icon: Columns3 },
+              {
+                  title: 'Proposals',
+                  href: proposals.index(),
+                  icon: FileSignature,
+              },
+              { title: 'Clients', href: clients.index(), icon: UserCheck },
+              { title: 'Projects', href: projects.index(), icon: FolderKanban },
+              {
+                  title: 'Services & pricing',
+                  href: packages.index(),
+                  icon: Package,
+              },
+          ],
+);
+
+const growNavItems = computed<NavItem[]>(() => [
+    ...(page.props.workspace?.can?.manage
+        ? [{ title: 'Website', href: website.edit(), icon: Globe }]
+        : []),
     { title: 'Analytics', href: analytics.index(), icon: BarChart3 },
-];
+]);
 
 const hasBrandFeatures = computed(() => {
     const features = page.props.workspace?.plan.features;
@@ -137,6 +177,11 @@ const adminNavItems: NavItem[] = [
         >
             <NavMain label="Home" :items="homeNavItems" />
             <NavMain label="Create" :items="createNavItems" />
+            <NavMain
+                v-if="sellNavItems.length"
+                label="Sell"
+                :items="sellNavItems"
+            />
             <NavMain label="Grow" :items="growNavItems" />
             <NavMain v-if="isAdmin" label="Admin" :items="adminNavItems" />
         </SidebarContent>

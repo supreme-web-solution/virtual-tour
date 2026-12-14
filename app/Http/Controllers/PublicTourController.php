@@ -56,7 +56,16 @@ class PublicTourController extends Controller
         return $this->render($request, $tour, preview: true);
     }
 
-    protected function render(Request $request, VirtualTour $tour, bool $preview): Response
+    /**
+     * A preview for a client from their portal. The portal checks access; the
+     * enquiry form is left out because this is not the live tour.
+     */
+    public function clientPreview(Request $request, VirtualTour $tour): Response
+    {
+        return $this->render($request, $tour, preview: true, withLeadForm: false);
+    }
+
+    protected function render(Request $request, VirtualTour $tour, bool $preview, bool $withLeadForm = true): Response
     {
         $payload = $this->presenter->forPublic($tour);
         $embed = $request->boolean('embed');
@@ -67,6 +76,10 @@ class PublicTourController extends Controller
 
         if ($unbranded) {
             $payload = $this->withoutBranding($payload);
+        }
+
+        if (! $withLeadForm) {
+            $payload['lead'] = null;
         }
 
         $response = Inertia::render('public/TourViewer', [

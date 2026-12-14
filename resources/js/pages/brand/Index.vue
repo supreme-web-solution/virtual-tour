@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Palette as HeaderIcon } from '@lucide/vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Switch } from '@/components/ui/switch';
 import {
     Check,
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { timeAgo } from '@/lib/format';
+import onboardingRoutes from '@/routes/onboarding';
 import { index as brandIndex, update as updateBrand } from '@/routes/brand';
 import { update as updateChannel } from '@/routes/brand/channel';
 import {
@@ -246,7 +247,13 @@ const records = computed(() =>
             :icon="HeaderIcon"
             tone="rose"
             description="How your workspace appears to visitors on public tour and video pages."
-        />
+        >
+            <Button variant="outline" as-child>
+                <Link :href="onboardingRoutes.show()"
+                    ><Store /> Agency details</Link
+                >
+            </Button>
+        </PageHeader>
 
         <section
             class="grid gap-6 rounded-lg border bg-card p-4 shadow-sm lg:grid-cols-[minmax(0,1fr)_18rem]"

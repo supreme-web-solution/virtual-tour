@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgencySiteController;
 use App\Http\Controllers\AI\AiStudioController;
 use App\Http\Controllers\AI\GenerationController;
 use App\Http\Controllers\AI\PhotoAnalysisController;
@@ -9,16 +10,29 @@ use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\ChannelController;
+use App\Http\Controllers\ClientController;
+use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\CommentController;
+use App\Http\Controllers\CrmActivityController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DiscoveryController;
 use App\Http\Controllers\GoogleConnectionController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MediaAssetController;
+use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\OutreachController;
 use App\Http\Controllers\PhotoEnhanceController;
+use App\Http\Controllers\PipelineController;
+use App\Http\Controllers\PortalController;
+use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyImportController;
+use App\Http\Controllers\ProposalController;
+use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\PublicProposalController;
 use App\Http\Controllers\PublicTourController;
 use App\Http\Controllers\PublicTourEngagementController;
+use App\Http\Controllers\ServicePackageController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TourCreateController;
 use App\Http\Controllers\TourFloorplanController;
@@ -27,19 +41,87 @@ use App\Http\Controllers\TourLeadTestController;
 use App\Http\Controllers\TourPublishController;
 use App\Http\Controllers\TourSceneController;
 use App\Http\Controllers\TourStreetViewController;
+use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\Videos\PublicVideoController;
 use App\Http\Controllers\Videos\VideoActionController;
 use App\Http\Controllers\Videos\VideoProjectController;
 use App\Http\Controllers\Videos\VideoShotController;
 use App\Http\Controllers\VirtualTourController;
 use App\Http\Controllers\Webhooks\SkyboxWebhookController;
+use App\Http\Controllers\WebsiteController;
+use App\Http\Controllers\WorkspaceController;
+use App\Services\Agency\SiteAddress;
 use Illuminate\Support\Facades\Route;
 
 // No landing page: visitors go to the login page, signed-in users to the dashboard.
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('home');
 
-Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
+Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('onboarding', [OnboardingController::class, 'show'])->name('onboarding.show');
+    Route::post('onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
+    Route::post('onboarding/creator', [OnboardingController::class, 'creator'])->name('onboarding.creator');
+
+    Route::get('website', [WebsiteController::class, 'edit'])->name('website.edit');
+    Route::put('website', [WebsiteController::class, 'update'])->name('website.update');
+    Route::post('website/publish', [WebsiteController::class, 'publish'])->name('website.publish');
+    Route::patch('website/enquiries/{enquiry}', [WebsiteController::class, 'markEnquiryRead'])->name('website.enquiries.read');
+    Route::post('website/enquiries/{enquiry}/prospect', [ProspectController::class, 'fromEnquiry'])->name('website.enquiries.prospect');
+
+    Route::get('packages', [ServicePackageController::class, 'index'])->name('packages.index');
+    Route::post('packages', [ServicePackageController::class, 'store'])->name('packages.store');
+    Route::put('packages/{package}', [ServicePackageController::class, 'update'])->name('packages.update');
+    Route::patch('packages/{package}/move', [ServicePackageController::class, 'move'])->name('packages.move');
+    Route::delete('packages/{package}', [ServicePackageController::class, 'destroy'])->name('packages.destroy');
+
+    Route::get('prospects', [ProspectController::class, 'index'])->name('prospects.index');
+    Route::post('prospects', [ProspectController::class, 'store'])->name('prospects.store');
+    Route::get('prospects/export', [ProspectController::class, 'export'])->middleware('throttle:10,1')->name('prospects.export');
+    Route::post('prospects/import', [ProspectController::class, 'import'])->middleware('throttle:10,1')->name('prospects.import');
+    Route::post('prospects/bulk', [ProspectController::class, 'bulk'])->name('prospects.bulk');
+    Route::get('discover', [DiscoveryController::class, 'index'])->name('discover.index');
+    Route::post('discover', [DiscoveryController::class, 'store'])->middleware('throttle:10,1')->name('discover.store');
+    Route::post('discover/{search}/add', [DiscoveryController::class, 'add'])->name('discover.add');
+    Route::get('pipeline', [PipelineController::class, 'index'])->name('pipeline.index');
+    Route::get('prospects/{prospect}', [ProspectController::class, 'show'])->name('prospects.show');
+    Route::put('prospects/{prospect}', [ProspectController::class, 'update'])->name('prospects.update');
+    Route::delete('prospects/{prospect}', [ProspectController::class, 'destroy'])->name('prospects.destroy');
+    Route::patch('prospects/{prospect}/stage', [ProspectController::class, 'stage'])->name('prospects.stage');
+    Route::post('prospects/{prospect}/activities', [CrmActivityController::class, 'storeForProspect'])->name('prospects.activities.store');
+    Route::post('prospects/{prospect}/write', [OutreachController::class, 'write'])->middleware('throttle:20,1')->name('prospects.write');
+    Route::post('prospects/{prospect}/email', [OutreachController::class, 'email'])->middleware('throttle:10,1')->name('prospects.email');
+    Route::delete('activities/{activity}', [CrmActivityController::class, 'destroy'])->name('activities.destroy');
+    Route::post('prospects/{prospect}/convert', [ProspectController::class, 'convert'])->name('prospects.convert');
+
+    Route::get('proposals', [ProposalController::class, 'index'])->name('proposals.index');
+    Route::post('proposals', [ProposalController::class, 'store'])->name('proposals.store');
+    Route::get('proposals/{proposal}', [ProposalController::class, 'edit'])->name('proposals.edit');
+    Route::put('proposals/{proposal}', [ProposalController::class, 'update'])->name('proposals.update');
+    Route::delete('proposals/{proposal}', [ProposalController::class, 'destroy'])->name('proposals.destroy');
+    Route::get('proposals/{proposal}/pdf', [ProposalController::class, 'pdf'])->middleware('throttle:20,1')->name('proposals.pdf');
+    Route::post('proposals/{proposal}/package', [ProposalController::class, 'applyPackage'])->name('proposals.package');
+    Route::post('proposals/{proposal}/write', [ProposalController::class, 'write'])->middleware('throttle:10,1')->name('proposals.write');
+    Route::post('proposals/{proposal}/send', [ProposalController::class, 'send'])->middleware('throttle:10,1')->name('proposals.send');
+
+    Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
+    Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
+    Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
+    Route::put('clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+    Route::delete('clients/{client}', [ClientController::class, 'destroy'])->name('clients.destroy');
+    Route::patch('clients/{client}/properties', [ClientController::class, 'properties'])->name('clients.properties');
+    Route::post('clients/{client}/activities', [CrmActivityController::class, 'storeForClient'])->name('clients.activities.store');
+
+    Route::post('clients/{client}/portal', ClientPortalController::class)->middleware('throttle:10,1')->name('clients.portal');
+
+    Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
+    Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::get('projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+    Route::put('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
+    Route::delete('projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
+    Route::patch('projects/{project}/status', [ProjectController::class, 'status'])->name('projects.status');
+    Route::post('projects/{project}/review', [ProjectController::class, 'requestReview'])->middleware('throttle:10,1')->name('projects.review');
+    Route::post('projects/{project}/messages', [ProjectController::class, 'message'])->middleware('throttle:30,1')->name('projects.messages');
 
     Route::resource('properties', PropertyController::class);
     Route::post('properties/{property}/duplicate', [PropertyController::class, 'duplicate'])->name('properties.duplicate');
@@ -90,6 +172,8 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::patch('team/members/{member}', [TeamController::class, 'updateRole'])->name('team.members.update');
     Route::delete('team/members/{member}', [TeamController::class, 'remove'])->name('team.members.remove');
     Route::post('workspaces/{workspace}/switch', [TeamController::class, 'switch'])->name('workspaces.switch');
+    Route::post('workspaces', [WorkspaceController::class, 'store'])->middleware('throttle:10,1')->name('workspaces.store');
+    Route::delete('workspaces/{workspace}', [WorkspaceController::class, 'destroy'])->name('workspaces.destroy');
 
     Route::resource('videos', VideoProjectController::class)->except(['edit']);
     Route::scopeBindings()->group(function () {
@@ -147,7 +231,7 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     });
 });
 
-Route::middleware(['auth', 'verified', 'workspace'])->prefix('ai-studio')->name('ai-studio.')->group(function () {
+Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->prefix('ai-studio')->name('ai-studio.')->group(function () {
     Route::get('/', [AiStudioController::class, 'index'])->name('index');
     Route::get('styles', [AiStudioController::class, 'styles'])->name('styles');
 
@@ -201,6 +285,38 @@ Route::get('t/{publicId}/{slug?}', [PublicTourController::class, 'show'])
 
 // Asked by the web server before issuing a certificate for a custom domain.
 Route::get('domains/tls-check', [BrandController::class, 'tlsCheck'])->middleware('throttle:120,1')->name('domains.tls-check');
+
+// Unsubscribe from an agency's outreach emails (the token is encrypted).
+Route::get('unsubscribe/{token}', [UnsubscribeController::class, 'show'])->where('token', '[A-Za-z0-9+/=]+')->middleware('throttle:30,1')->name('outreach.unsubscribe');
+Route::post('unsubscribe/{token}', [UnsubscribeController::class, 'store'])->where('token', '[A-Za-z0-9+/=]+')->middleware('throttle:30,1')->name('outreach.unsubscribe.store');
+
+// A proposal's public link: read, accept or decline (the token is random).
+Route::get('proposal/{token}', [PublicProposalController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('proposals.public');
+Route::get('proposal/{token}/pdf', [PublicProposalController::class, 'pdf'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:20,1')->name('proposals.public.pdf');
+Route::post('proposal/{token}/accept', [PublicProposalController::class, 'accept'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('proposals.public.accept');
+Route::post('proposal/{token}/decline', [PublicProposalController::class, 'decline'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('proposals.public.decline');
+
+// A client's private portal (the token in the link is random).
+Route::prefix('portal/{token}')->where(['token' => '[A-Za-z0-9]{40}'])->middleware('throttle:60,1')->name('portal.')->group(function () {
+    Route::get('/', [PortalController::class, 'show'])->name('show');
+    Route::get('tours/{tour}', [PortalController::class, 'tour'])->name('tour');
+    Route::post('requests', [PortalController::class, 'newProject'])->middleware('throttle:5,1,portal-request')->name('requests');
+    Route::post('projects/{project}/approve', [PortalController::class, 'approve'])->middleware('throttle:10,1,portal-approve')->name('approve');
+    Route::post('projects/{project}/changes', [PortalController::class, 'changes'])->middleware('throttle:10,1,portal-changes')->name('changes');
+    Route::post('projects/{project}/messages', [PortalController::class, 'message'])->middleware('throttle:10,1,portal-message')->name('messages');
+});
+
+// Agency websites live at the top level: tourverse.com/{agency}. They are
+// fallback routes, so every page of the app itself always wins.
+Route::get('{agency}', [AgencySiteController::class, 'show'])
+    ->where('agency', SiteAddress::PATTERN)
+    ->fallback()
+    ->name('agency.site');
+Route::post('{agency}/enquiries', [AgencySiteController::class, 'enquire'])
+    ->where('agency', SiteAddress::PATTERN)
+    ->middleware(['throttle:10,1', 'throttle:60,60'])
+    ->fallback()
+    ->name('agency.site.enquiries');
 
 require __DIR__.'/settings.php';
 require __DIR__.'/admin.php';

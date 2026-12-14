@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\AgencySiteController;
 use App\Http\Controllers\DomainShowcaseController;
 use App\Models\WorkspaceDomain;
 use App\Services\Domains\DomainService;
@@ -12,7 +13,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Requests on a workspace's custom domain may only reach that workspace's
- * public tours and videos (and its home page). Logins, the app and every
+ * public tours and videos, its home page (the agency website when it is
+ * live, otherwise the tour gallery) and the website's enquiry form. Logins, the app and every
  * other route stay on the platform domain; unknown hosts get a 404.
  */
 class HandleCustomDomain
@@ -23,6 +25,7 @@ class HandleCustomDomain
     public const PUBLIC_ROUTES = [
         'tours.public', 'tours.public.visits', 'tours.public.events', 'tours.public.leads',
         'videos.public', 'videos.public.events', 'videos.public.download',
+        'agency.site.enquiries',
     ];
 
     public function __construct(protected DomainService $domains) {}
@@ -48,6 +51,10 @@ class HandleCustomDomain
         }
 
         $request->attributes->set('custom_domain', $domain);
+
+        if ($request->routeIs('home') && $domain->workspace->website?->isPublished()) {
+            return app(AgencySiteController::class)->showForDomain($domain)->toResponse($request);
+        }
 
         if ($request->routeIs('home')) {
             return app(DomainShowcaseController::class)($request, $domain)->toResponse($request);

@@ -59,6 +59,12 @@ return [
         'key' => env('FAL_KEY'),
     ],
 
+    // Mindcase Google Maps places agent, for "Find businesses" (same account as MapMatic).
+    'mindcase' => [
+        'key' => env('MINDCASE_API_KEY'),
+        'base_url' => env('MINDCASE_BASE_URL', 'https://api.mindcase.co/v1'),
+    ],
+
     // Google OAuth client, used to publish tours to Street View.
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),

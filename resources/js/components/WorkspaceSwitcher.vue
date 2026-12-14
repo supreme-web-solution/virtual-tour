@@ -1,14 +1,27 @@
 <script setup lang="ts">
-import { router, usePage } from '@inertiajs/vue3';
-import { Check, ChevronsUpDown } from '@lucide/vue';
-import { computed } from 'vue';
+import { router, useForm, usePage } from '@inertiajs/vue3';
+import { Check, ChevronsUpDown, Loader2, Plus } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     SidebarGroup,
     SidebarMenu,
@@ -21,15 +34,30 @@ const page = usePage();
 const current = computed(() => page.props.workspace);
 const list = computed(() => page.props.workspaces);
 
+const createOpen = ref(false);
+const createForm = useForm({ name: '' });
+
 function switchTo(id: string): void {
     if (id !== current.value?.id) {
         router.post(workspaces.switch.url(id));
     }
 }
+
+function openCreate(): void {
+    createForm.reset();
+    createForm.clearErrors();
+    createOpen.value = true;
+}
+
+function create(): void {
+    createForm.submit(workspaces.store(), {
+        onSuccess: () => (createOpen.value = false),
+    });
+}
 </script>
 
 <template>
-    <SidebarGroup v-if="list.length > 1" class="px-2 py-0">
+    <SidebarGroup class="px-2 py-0">
         <SidebarMenu>
             <SidebarMenuItem>
                 <DropdownMenu>
@@ -48,7 +76,7 @@ function switchTo(id: string): void {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" class="w-60">
                         <DropdownMenuLabel class="text-xs text-muted-foreground"
-                            >Switch workspace</DropdownMenuLabel
+                            >Your workspaces</DropdownMenuLabel
                         >
                         <DropdownMenuItem
                             v-for="workspace in list"
@@ -67,9 +95,58 @@ function switchTo(id: string): void {
                                 class="size-4"
                             />
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem @select="openCreate">
+                            <Plus class="size-4" /> New workspace
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>
         </SidebarMenu>
+
+        <Dialog v-model:open="createOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>New workspace</DialogTitle>
+                    <DialogDescription>
+                        A separate space with its own tours, media, team,
+                        branding and plan. Use one per agency or brand.
+                    </DialogDescription>
+                </DialogHeader>
+                <form class="space-y-4" @submit.prevent="create">
+                    <div class="grid gap-2">
+                        <Label for="new-workspace-name">Name</Label>
+                        <Input
+                            id="new-workspace-name"
+                            v-model="createForm.name"
+                            maxlength="120"
+                            placeholder="e.g. Elite Virtual Tours"
+                            autofocus
+                        />
+                        <InputError :message="createForm.errors.name" />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            @click="createOpen = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            :disabled="
+                                createForm.processing || !createForm.name.trim()
+                            "
+                        >
+                            <Loader2
+                                v-if="createForm.processing"
+                                class="animate-spin"
+                            />
+                            Create workspace
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     </SidebarGroup>
 </template>

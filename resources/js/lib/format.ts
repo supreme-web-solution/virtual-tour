@@ -70,3 +70,20 @@ export function formatPrice(
         return `${currency ?? ''} ${amount}`.trim();
     }
 }
+
+/**
+ * A money amount stored in minor units (cents), e.g. 150000 USD → "$1,500".
+ */
+export function formatMoney(cents: number, currency: string): string {
+    const amount = cents / 100;
+
+    try {
+        return new Intl.NumberFormat(undefined, {
+            style: 'currency',
+            currency,
+            maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+        }).format(amount);
+    } catch {
+        return `${currency} ${amount.toFixed(2)}`;
+    }
+}

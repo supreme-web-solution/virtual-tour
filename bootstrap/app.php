@@ -5,6 +5,7 @@ use App\Exceptions\PlanLimitReachedException;
 use App\Http\Middleware\EnsureAccountNotSuspended;
 use App\Http\Middleware\EnsureApiWorkspace;
 use App\Http\Middleware\EnsureCurrentWorkspace;
+use App\Http\Middleware\EnsureWorkspaceOnboarded;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleCustomDomain;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -37,13 +38,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // Provider webhooks authenticate with signatures, not session CSRF tokens.
         // Public tour tracking and contact forms must work inside third-party
         // iframes, where cookies (and so CSRF tokens) can be blocked.
-        $middleware->validateCsrfTokens(except: ['webhooks/*', 't/*/visits', 't/*/events', 't/*/leads', 'v/*/events']);
+        $middleware->validateCsrfTokens(except: ['webhooks/*', 'unsubscribe/*', 't/*/visits', 't/*/events', 't/*/leads', 'v/*/events']);
 
         // Custom domains must answer 404 before authentication can redirect to a login page.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: HandleCustomDomain::class);
 
         $middleware->alias([
             'workspace' => EnsureCurrentWorkspace::class,
+            'onboarded' => EnsureWorkspaceOnboarded::class,
             'api.workspace' => EnsureApiWorkspace::class,
         ]);
     })

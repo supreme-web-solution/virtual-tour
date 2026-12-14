@@ -13,6 +13,8 @@ enum GenerationType: string
     case MusicTrack = 'music_track';
     case ListingExtraction = 'listing_extraction';
     case PhotoEnhance = 'photo_enhance';
+    case SalesMessage = 'sales_message';
+    case Proposal = 'proposal';
 
     public function label(): string
     {

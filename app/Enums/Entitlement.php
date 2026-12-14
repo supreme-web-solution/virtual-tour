@@ -14,6 +14,7 @@ enum Entitlement: string
     case StorageMb = 'storage_mb';
     case TeamMembers = 'team_members';
     case VideosPerMonth = 'videos_per_month';
+    case ProspectSearchesPerMonth = 'prospect_searches_per_month';
     case MonthlyCredits = 'monthly_credits';
     case VideoStudio = 'video_studio';
     case RemoveBranding = 'remove_branding';
@@ -46,6 +47,7 @@ enum Entitlement: string
             self::StorageMb => 'Media storage',
             self::TeamMembers => 'Team members',
             self::VideosPerMonth => 'Videos per month',
+            self::ProspectSearchesPerMonth => 'Business searches per month',
             self::MonthlyCredits => 'AI credits per month',
             self::VideoStudio => 'AI Video Studio',
             self::RemoveBranding => 'White-label (no platform branding)',

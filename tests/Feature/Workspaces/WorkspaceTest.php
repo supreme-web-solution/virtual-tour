@@ -21,10 +21,10 @@ test('registering creates a personal workspace owned by the new user', function 
         ->and($user->roleIn($user->currentWorkspace))->toBe(WorkspaceRole::Owner);
 });
 
-test('a user without a workspace gets one on their next visit', function () {
+test('a user without a workspace gets one on their next visit, starting with the agency setup', function () {
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('onboarding.show'));
 
     expect($user->fresh()->currentWorkspace)->not->toBeNull();
 });

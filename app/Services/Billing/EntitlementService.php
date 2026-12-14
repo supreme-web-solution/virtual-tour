@@ -7,6 +7,7 @@ use App\Exceptions\PlanLimitReachedException;
 use App\Models\MediaAsset;
 use App\Models\Plan;
 use App\Models\Property;
+use App\Models\ProspectSearch;
 use App\Models\Subscription;
 use App\Models\VideoProject;
 use App\Models\VirtualTour;
@@ -118,6 +119,8 @@ class EntitlementService
                 + WorkspaceInvitation::where('workspace_id', $workspaceId)->whereNull('accepted_at')->where('expires_at', '>', now())->count(),
             // Deleted videos still count, so deleting and re-creating cannot bypass the limit.
             Entitlement::VideosPerMonth => VideoProject::withTrashed()->where('workspace_id', $workspaceId)->where('created_at', '>=', now()->startOfMonth())->count(),
+            // Failed searches are not counted; they did not return anything.
+            Entitlement::ProspectSearchesPerMonth => ProspectSearch::where('workspace_id', $workspaceId)->where('created_at', '>=', now()->startOfMonth())->where('status', '!=', 'failed')->count(),
             default => 0,
         };
     }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\WorkspaceMode;
 use App\Enums\WorkspaceRole;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\WorkspaceFactory;
@@ -20,6 +21,9 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property int $owner_id
  * @property bool $is_personal
+ * @property WorkspaceMode $mode
+ * @property array<string, mixed>|null $agency_profile
+ * @property Carbon|null $onboarded_at
  * @property array<string, string|null>|null $branding
  * @property string|null $channel_slug Address of the public channel page, /c/{slug}
  * @property bool $channel_enabled
@@ -45,10 +49,20 @@ class Workspace extends Model
     {
         return [
             'is_personal' => 'boolean',
+            'mode' => WorkspaceMode::class,
+            'agency_profile' => 'array',
+            'onboarded_at' => 'datetime',
             'branding' => 'array',
             'channel_enabled' => 'boolean',
         ];
     }
+
+    /**
+     * New workspaces start in agency mode, matching the column default.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['mode' => 'agency'];
 
     /**
      * Workspace brand defaults for public pages.
@@ -74,11 +88,92 @@ class Workspace extends Model
     }
 
     /**
+     * Agency business profile defaults.
+     *
+     * @var array<string, mixed>
+     */
+    public const DEFAULT_AGENCY_PROFILE = [
+        'tagline' => null,
+        'secondary_color' => null,
+        'accent_color' => null,
+        'markets' => [],
+        'country' => null,
+        'city' => null,
+        'service_areas' => null,
+        'currency' => 'USD',
+        'email' => null,
+        'phone' => null,
+        'whatsapp' => null,
+    ];
+
+    /**
+     * @return array{tagline: string|null, secondary_color: string|null, accent_color: string|null, markets: list<string>, country: string|null, city: string|null, service_areas: string|null, currency: string, email: string|null, phone: string|null, whatsapp: string|null}
+     */
+    public function agencyProfile(): array
+    {
+        /** @var array{tagline: string|null, secondary_color: string|null, accent_color: string|null, markets: list<string>, country: string|null, city: string|null, service_areas: string|null, currency: string, email: string|null, phone: string|null, whatsapp: string|null} */
+        return array_replace(self::DEFAULT_AGENCY_PROFILE, array_intersect_key($this->agency_profile ?? [], self::DEFAULT_AGENCY_PROFILE));
+    }
+
+    /**
+     * Whether the owner still has to go through the agency setup wizard.
+     */
+    public function needsOnboarding(): bool
+    {
+        return $this->onboarded_at === null;
+    }
+
+    public function isAgency(): bool
+    {
+        return $this->mode === WorkspaceMode::Agency;
+    }
+
+    /**
      * The name visitors see: the brand name, else the workspace name.
      */
     public function brandName(): string
     {
         return $this->brand()['display_name'] ?: $this->name;
+    }
+
+    /**
+     * @return HasMany<ServicePackage, $this>
+     */
+    public function servicePackages(): HasMany
+    {
+        return $this->hasMany(ServicePackage::class);
+    }
+
+    /**
+     * @return HasMany<Prospect, $this>
+     */
+    public function prospects(): HasMany
+    {
+        return $this->hasMany(Prospect::class);
+    }
+
+    /**
+     * @return HasMany<Client, $this>
+     */
+    public function clients(): HasMany
+    {
+        return $this->hasMany(Client::class);
+    }
+
+    /**
+     * @return HasOne<AgencyWebsite, $this>
+     */
+    public function website(): HasOne
+    {
+        return $this->hasOne(AgencyWebsite::class);
+    }
+
+    /**
+     * @return HasMany<WebsiteEnquiry, $this>
+     */
+    public function websiteEnquiries(): HasMany
+    {
+        return $this->hasMany(WebsiteEnquiry::class);
     }
 
     /**

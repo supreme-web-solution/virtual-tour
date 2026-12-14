@@ -40,6 +40,16 @@ class UserFactory extends Factory
     public function withWorkspace(): static
     {
         return $this->afterCreating(function (User $user): void {
+            app(CreatePersonalWorkspace::class)->handle($user)->forceFill(['onboarded_at' => now()])->save();
+        });
+    }
+
+    /**
+     * A new sign-up whose personal workspace still needs the setup wizard.
+     */
+    public function needsOnboarding(): static
+    {
+        return $this->afterCreating(function (User $user): void {
             app(CreatePersonalWorkspace::class)->handle($user);
         });
     }
