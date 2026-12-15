@@ -99,8 +99,7 @@ onMounted(async () => {
                 v-if="imageToPanorama && !styles.length"
                 class="text-xs text-muted-foreground"
             >
-                No Model 4 styles are available on this Skybox account. Photo to
-                360° needs a Standard or Business plan.
+                Turning a photo into 360° is not available right now.
             </p>
         </template>
     </div>

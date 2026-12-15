@@ -175,7 +175,7 @@ class SkyboxPanoramaProvider implements PanoramaGenerationProvider
     protected function normalise(array $request): PanoramaStatus
     {
         if (! isset($request['id'])) {
-            throw new ProviderException('Skybox returned an unexpected response.', retryable: true);
+            throw new ProviderException('The 360° service returned an unexpected response.', retryable: true);
         }
 
         $state = match ($request['status'] ?? null) {
@@ -215,7 +215,7 @@ class SkyboxPanoramaProvider implements PanoramaGenerationProvider
         try {
             $response = $call($http);
         } catch (ConnectionException $exception) {
-            throw new ProviderException('Could not reach Skybox.', retryable: true, previous: $exception);
+            throw new ProviderException('Could not reach the 360° service.', retryable: true, previous: $exception);
         }
 
         // Skybox reports some refusals as HTTP 200 with "success": false.
@@ -230,9 +230,9 @@ class SkyboxPanoramaProvider implements PanoramaGenerationProvider
 
         throw new ProviderException(
             match (true) {
-                $status === 403 => 'Skybox denied access. Model 4 and photo-to-360 need a Skybox Standard or Business plan.',
-                $status === 429 => 'Skybox is busy with other generations on this account. Retrying shortly.',
-                default => "Skybox error ({$status}): {$detail}",
+                $status === 403 => 'The 360° service denied access. Photo-to-360 may not be included in its plan.',
+                $status === 429 => 'The 360° service is busy with other generations. Retrying shortly.',
+                default => "The 360° service returned an error ({$status}): {$detail}",
             },
             retryable: $status === 429 || $status >= 500,
             status: $status,

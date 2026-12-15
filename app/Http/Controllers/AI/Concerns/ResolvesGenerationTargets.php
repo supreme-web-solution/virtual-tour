@@ -24,7 +24,7 @@ trait ResolvesGenerationTargets
     protected function resolveStyle(PanoramaGenerationProvider $provider, int $styleId, bool $imageToPanorama): PanoramaStyle
     {
         if (! $provider->isConfigured()) {
-            throw ValidationException::withMessages(['style_id' => __('Panorama generation is not configured. An administrator must add the Skybox API key.')]);
+            throw ValidationException::withMessages(['style_id' => __('360° generation is not available right now.')]);
         }
 
         try {

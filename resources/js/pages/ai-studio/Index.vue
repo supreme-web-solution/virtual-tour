@@ -222,8 +222,7 @@ const creditsError = computed(
                         class="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
                     >
                         <AlertTriangle class="mt-0.5 size-4 shrink-0" />
-                        AI planning needs an OpenAI API key on the server
-                        (OPENAI_API_KEY).
+                        AI planning is not available right now.
                     </p>
                     <p class="text-sm text-muted-foreground">
                         AI drafts a scene plan first ({{ prices.scene_plan }}
@@ -396,8 +395,7 @@ const creditsError = computed(
                         class="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
                     >
                         <AlertTriangle class="mt-0.5 size-4 shrink-0" />
-                        Panorama generation needs a Skybox API key on the server
-                        (SKYBOX_API_KEY).
+                        360° generation is not available right now.
                     </p>
                     <div class="grid gap-2">
                         <Label>Photo</Label>
@@ -474,8 +472,7 @@ const creditsError = computed(
                         class="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
                     >
                         <AlertTriangle class="mt-0.5 size-4 shrink-0" />
-                        AI analysis needs an OpenAI API key on the server
-                        (OPENAI_API_KEY).
+                        AI analysis is not available right now.
                     </p>
                     <p class="text-sm text-muted-foreground">
                         AI identifies each room, rates image quality, flags

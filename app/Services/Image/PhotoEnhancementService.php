@@ -108,8 +108,8 @@ class PhotoEnhancementService
     {
         if ($mode === 'upscale' ? ! $this->upscaler->isConfigured() : ! $this->provider->isConfigured()) {
             throw ValidationException::withMessages(['mode' => $mode === 'upscale'
-                ? __('Upscaling is not set up yet. An administrator must add the fal.ai key.')
-                : __('Photo enhancement is not set up yet. An administrator must add the OpenAI API key.')]);
+                ? __('Upscaling is not available right now.')
+                : __('Photo enhancement is not available right now.')]);
         }
 
         if ($photo->asset_type !== AssetType::Photo || $photo->cloudinary_resource_type !== 'image') {

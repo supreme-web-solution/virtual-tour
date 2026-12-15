@@ -622,7 +622,7 @@ class TourBuilder
     protected function requireAi(): void
     {
         if (! $this->ai->isConfigured()) {
-            throw ValidationException::withMessages(['mode' => __('AI planning is not set up yet. An administrator must add the OpenAI API key.')]);
+            throw ValidationException::withMessages(['mode' => __('AI planning is not available right now.')]);
         }
     }
 
@@ -637,7 +637,7 @@ class TourBuilder
     protected function requirePanoramas(): void
     {
         if (! $this->panoramaProvider->isConfigured()) {
-            throw ValidationException::withMessages(['mode' => __('AI 360° generation is not set up yet. An administrator must add the Skybox API key. You can still build a tour from your own 360° photos.')]);
+            throw ValidationException::withMessages(['mode' => __('AI 360° generation is not available right now. You can still build a tour from your own 360° photos.')]);
         }
     }
 }

@@ -114,11 +114,11 @@ const unavailable = computed(() => {
     }
 
     if (mode.value === 'describe' && !options.value.features.ai) {
-        return 'AI planning needs the OpenAI key. You can still build a tour from your own 360° photos.';
+        return 'Building a tour from a description is not available right now. You can still build one from your own 360° photos.';
     }
 
     if (needsAi.value && !options.value.features.panoramas) {
-        return 'AI 360° generation is not set up yet (the Skybox key is missing). You can still build a tour from your own 360° photos.';
+        return 'This is not available right now. You can still build a tour from your own 360° photos.';
     }
 
     return null;
@@ -639,10 +639,10 @@ const placeholders = computed(() =>
                         class="rounded-lg border bg-muted/40 px-3.5 py-3 text-xs text-muted-foreground"
                     >
                         <span class="font-medium text-foreground"
-                            >Photos are used as they are.</span
+                            >Your photos will be used as they are.</span
                         >
-                        AI 360° conversion is switched off, or the Skybox key
-                        has not been added yet.
+                        Each one becomes a scene, linked in the order you add
+                        them.
                     </p>
                     <label
                         v-else
@@ -689,7 +689,6 @@ const placeholders = computed(() =>
                         </div>
                         <Button
                             type="submit"
-                            variant="outline"
                             :disabled="readingListing || !listingUrl.trim()"
                         >
                             <Loader2
@@ -712,12 +711,19 @@ const placeholders = computed(() =>
                         ]"
                     />
 
-                    <p
-                        v-if="listing?.status === 'failed'"
-                        class="text-sm text-red-600"
-                    >
-                        {{ listing.error }}
-                    </p>
+                    <div v-if="listing?.status === 'failed'" class="space-y-2">
+                        <p class="text-sm text-red-600">
+                            {{ listing.error }}
+                        </p>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            @click="mode = 'photos'"
+                        >
+                            <ImageIcon /> Upload the photos instead
+                        </Button>
+                    </div>
 
                     <template v-if="listing?.status === 'ready'">
                         <p class="text-sm">

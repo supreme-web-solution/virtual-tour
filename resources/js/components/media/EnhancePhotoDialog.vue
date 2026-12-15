@@ -348,10 +348,9 @@ function again(): void {
                 >
                     {{
                         isUpscale
-                            ? 'Upscaling needs the fal.ai key.'
-                            : 'Photo enhancement needs the OpenAI key.'
+                            ? 'Upscaling is not available right now.'
+                            : 'Photo enhancement is not available right now.'
                     }}
-                    An administrator can add it in the server settings.
                 </p>
                 <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
 

@@ -43,7 +43,7 @@ class PhotoAnalysisController extends Controller
         $user = $request->user();
 
         if (! $ai->isConfigured()) {
-            throw ValidationException::withMessages(['photo_ids' => __('AI analysis is not configured. An administrator must add the OpenAI API key.')]);
+            throw ValidationException::withMessages(['photo_ids' => __('AI analysis is not available right now.')]);
         }
 
         $data = $request->validate([

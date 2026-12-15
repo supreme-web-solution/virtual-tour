@@ -116,14 +116,14 @@ test('Skybox statuses are normalised and access errors explained', function () {
 
     expect($provider->getStatus('42'))->state->toBe(PanoramaStatus::COMPLETED)->fileUrl->toBe('https://b.test/pano.jpg');
     expect($provider->getStatus('43'))->state->toBe(PanoramaStatus::FAILED)->errorMessage->toBe('NSFW');
-    expect(fn () => $provider->getStatus('44'))->toThrow(ProviderException::class, 'Standard or Business');
+    expect(fn () => $provider->getStatus('44'))->toThrow(ProviderException::class, 'denied access');
 });
 
 test('Skybox refusals sent with HTTP 200 are not retried', function () {
     Http::fake(['backend.blockadelabs.com/*' => Http::response(['success' => false, 'response' => 'Access denied', 'error_code' => 403])]);
 
     expect(fn () => (new SkyboxPanoramaProvider)->convertImageToPanorama('https://img.test/room.jpg', 'A loft', null, 157, null))
-        ->toThrow(fn (ProviderException $e) => expect($e->retryable)->toBeFalse() && expect($e->getMessage())->toContain('Standard or Business'));
+        ->toThrow(fn (ProviderException $e) => expect($e->retryable)->toBeFalse() && expect($e->getMessage())->toContain('denied access'));
 });
 
 test('Skybox webhooks require a valid, recent signature', function () {

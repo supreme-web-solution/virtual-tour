@@ -43,7 +43,7 @@ class ScenePlanController extends Controller
         $user = $request->user();
 
         if (! $ai->isConfigured()) {
-            throw ValidationException::withMessages(['description' => __('AI planning is not configured. An administrator must add the OpenAI API key.')]);
+            throw ValidationException::withMessages(['description' => __('AI planning is not available right now.')]);
         }
 
         $brief = $request->validate([

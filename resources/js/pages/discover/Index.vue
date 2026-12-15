@@ -246,9 +246,8 @@ const statusLabel: Record<SearchStatus, string> = {
             <div>
                 <p class="font-medium">Business search isn't set up yet</p>
                 <p class="text-muted-foreground">
-                    It needs a Mindcase API key on the server
-                    (<code>MINDCASE_API_KEY</code>). Until then you can still
-                    add prospects by hand or import a CSV.
+                    Until it is, you can still add prospects by hand or import a
+                    CSV.
                 </p>
             </div>
         </div>
