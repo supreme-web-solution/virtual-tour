@@ -6,25 +6,25 @@ export interface VoicePersona {
 }
 
 export const voicePersonas: Record<string, VoicePersona> = {
-    website_pitch: {
-        tagline: 'Pitches the website you built for them',
-        best: 'Prospects with a preview',
+    tour_pitch: {
+        tagline: 'Pitches your virtual tours to a business',
+        best: 'Prospects you have not contacted',
         glow: 'from-blue-500/30 via-sky-400/15',
     },
-    no_website: {
-        tagline: 'Offers a website to businesses without one',
-        best: 'Prospects with no website',
+    no_tour: {
+        tagline: 'Offers a free sample tour to businesses without one',
+        best: 'Businesses with no tour yet',
         glow: 'from-violet-500/30 via-fuchsia-400/15',
     },
     follow_up: {
-        tagline: 'Calls back about a preview you sent',
+        tagline: 'Calls back about the sample or message you sent',
         best: 'Contacted prospects',
         glow: 'from-emerald-500/30 via-teal-400/15',
     },
 };
 
 export const voicePersona = (key?: string | null): VoicePersona =>
-    voicePersonas[key ?? ''] ?? voicePersonas.website_pitch;
+    voicePersonas[key ?? ''] ?? voicePersonas.tour_pitch;
 
 export const voiceAvatar = (key?: string | null): string =>
-    `/images/voice-agents/${key && voicePersonas[key] ? key : 'website_pitch'}.webp?v=2`;
+    `/images/voice-agents/${key && voicePersonas[key] ? key : 'tour_pitch'}.webp?v=2`;

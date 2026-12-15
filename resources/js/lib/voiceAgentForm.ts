@@ -68,7 +68,7 @@ export function agentSettings(
     templates: Record<string, VoiceTemplate>,
     saved: SavedAgentSettings = {},
 ): AgentSettings {
-    const template = saved.template ?? 'website_pitch';
+    const template = saved.template ?? 'tour_pitch';
     const standard = templates[template];
     const opening = saved.opening_line ?? '';
     const objective = saved.objective ?? '';

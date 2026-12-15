@@ -52,7 +52,7 @@ return new class extends Migration
             $table->foreignId('workspace_id')->constrained('workspaces')->cascadeOnDelete();
             $table->string('name', 191);
             $table->string('business_name', 191);
-            $table->string('template', 50)->default('website_pitch');
+            $table->string('template', 50)->default('tour_pitch');
             $table->text('objective')->nullable();
             $table->string('voice_id', 100)->nullable();
             $table->string('language', 20)->default('en-US');

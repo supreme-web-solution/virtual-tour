@@ -10,6 +10,7 @@ import {
 } from '@lucide/vue';
 import { computed } from 'vue';
 import { useAiCallingUrl } from '@/lib/aiCalling';
+import billing from '@/routes/billing';
 
 const page = usePage();
 const url = useAiCallingUrl();
@@ -18,7 +19,7 @@ const tabs = computed(() => [
     { title: 'Voice Agents', href: url('/agents'), icon: Bot },
     { title: 'Campaigns', href: url('/campaigns'), icon: Megaphone },
     { title: 'Call History', href: url('/history'), icon: History },
-    { title: 'Credits', href: url('/credits'), icon: Coins },
+    { title: 'Credits & usage', href: billing.index.url(), icon: Coins },
     { title: 'Activity', href: url('/activity'), icon: ScrollText },
 ]);
 const path = computed(() => page.url.split('?')[0]);
