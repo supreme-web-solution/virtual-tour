@@ -242,3 +242,28 @@ test('video pages on a custom domain keep their links on that domain', function 
             ->where('video.events_url', "/v/{$video->public_id}/events")
             ->where('video.download_url', "/v/{$video->public_id}/download"));
 });
+
+test('the logo picker loads images a page at a time, logos first, from this workspace only', function () {
+    MediaAsset::factory()->count(30)->create(['workspace_id' => $this->workspace->id, 'asset_type' => AssetType::Photo]);
+    $logo = MediaAsset::factory()->create(['workspace_id' => $this->workspace->id, 'asset_type' => AssetType::Logo]);
+    MediaAsset::factory()->create(['asset_type' => AssetType::Photo]);
+
+    $first = $this->actingAs($this->owner)->getJson(route('brand.logos'))->assertOk();
+
+    expect($first->json('data'))->toHaveCount(24)
+        ->and($first->json('data.0.id'))->toBe($logo->ulid)
+        ->and($first->json('next_page'))->toBe(2);
+
+    $second = $this->getJson(route('brand.logos', ['page' => 2]))->assertOk();
+
+    expect($second->json('data'))->toHaveCount(7)
+        ->and($second->json('next_page'))->toBeNull();
+});
+
+test('only owners and admins can browse logo images', function () {
+    $editor = User::factory()->create();
+    $this->workspace->addMember($editor, WorkspaceRole::Editor);
+    $editor->switchWorkspace($this->workspace);
+
+    $this->actingAs($editor)->getJson(route('brand.logos'))->assertForbidden();
+});

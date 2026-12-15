@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import { Calculator, Check, Copy, Download, LibraryBig } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import { billingField } from '@/components/billing/types';
+import InfoHint from '@/components/InfoHint.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -92,11 +93,36 @@ const jobTotal = computed(
 const firstYear = computed(() => jobTotal.value + 12 * cents(job.monthly));
 
 const fields = [
-    { key: 'setup', label: 'Setup fee (visit and build)' },
-    { key: 'spaces', label: 'Number of rooms or spaces' },
-    { key: 'perSpace', label: 'Price per space' },
-    { key: 'extras', label: 'Travel and extras' },
-    { key: 'monthly', label: 'Hosting per month' },
+    {
+        key: 'setup',
+        label: 'Setup fee (visit and build)',
+        placeholder: 'e.g. 100',
+        hint: 'A one-time fee for visiting the property, taking the photos and building the tour. Enter it in dollars.',
+    },
+    {
+        key: 'spaces',
+        label: 'Number of rooms or spaces',
+        placeholder: 'e.g. 6',
+        hint: 'How many rooms or areas the client wants in the tour, such as bedrooms, kitchen and garden.',
+    },
+    {
+        key: 'perSpace',
+        label: 'Price per space',
+        placeholder: 'e.g. 25',
+        hint: 'What you charge for each room or area. It is multiplied by the number of spaces.',
+    },
+    {
+        key: 'extras',
+        label: 'Travel and extras',
+        placeholder: 'e.g. 0',
+        hint: 'Anything on top, like travel, rush delivery or a drone shot. Use 0 if there is nothing extra.',
+    },
+    {
+        key: 'monthly',
+        label: 'Hosting per month',
+        placeholder: 'e.g. 15',
+        hint: 'What you charge each month to keep the tour online. It is counted for 12 months in the first-year total.',
+    },
 ] as const;
 </script>
 
@@ -133,19 +159,38 @@ const fields = [
             class="grid max-w-3xl gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2"
         >
             <div class="space-y-3">
-                <label
+                <div
                     v-for="field in fields"
                     :key="field.key"
                     class="grid gap-1.5 text-sm font-medium"
                 >
-                    {{ field.label }}
-                    <input
-                        v-model.number="job[field.key]"
-                        type="number"
-                        min="0"
-                        :class="billingField"
-                    />
-                </label>
+                    <label
+                        :for="`calc-${field.key}`"
+                        class="flex items-center gap-1.5"
+                    >
+                        {{ field.label }}
+                        <InfoHint :text="field.hint" />
+                    </label>
+                    <div class="relative">
+                        <span
+                            v-if="field.key !== 'spaces'"
+                            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+                            >$</span
+                        >
+                        <input
+                            :id="`calc-${field.key}`"
+                            v-model.number="job[field.key]"
+                            type="number"
+                            min="0"
+                            inputmode="decimal"
+                            :placeholder="field.placeholder"
+                            :class="[
+                                billingField,
+                                field.key !== 'spaces' ? 'pl-7' : '',
+                            ]"
+                        />
+                    </div>
+                </div>
             </div>
             <div class="flex flex-col gap-3 rounded-lg bg-muted p-4">
                 <p class="flex items-center gap-2 text-sm font-semibold">

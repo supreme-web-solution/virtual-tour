@@ -77,6 +77,8 @@ export type SettingsField = {
     options: { value: string; label: string }[];
     value: string | boolean;
     hint: string | null;
+    info: string;
+    placeholder: string;
 };
 
 export type SettingsGroup = {

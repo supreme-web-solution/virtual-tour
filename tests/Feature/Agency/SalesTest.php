@@ -199,6 +199,38 @@ test('a CSV without a name column is refused', function () {
     $this->actingAs($this->editor)->post(route('prospects.import'), ['file' => $file])->assertStatus(422);
 });
 
+test('the Excel template downloads and can be imported straight back', function () {
+    $response = $this->actingAs($this->editor)->get(route('prospects.import.template', 'xlsx'))->assertOk();
+    $path = $response->baseResponse->getFile()->getPathname();
+    $upload = new UploadedFile($path, 'prospects-template.xlsx', null, null, true);
+
+    $this->actingAs($this->editor)->post(route('prospects.import'), ['file' => $upload])->assertSessionHasNoErrors();
+
+    $hotel = Prospect::where('workspace_id', $this->workspace->id)->where('name', 'Seaside Boutique Hotel')->firstOrFail();
+
+    expect(Prospect::where('workspace_id', $this->workspace->id)->count())->toBe(2)
+        ->and($hotel->email)->toBe('jordan@seasidehotel.example')
+        ->and($hotel->category)->toBe('hotels')
+        ->and((float) $hotel->rating)->toBe(4.6)
+        ->and($hotel->reviews_count)->toBe(312);
+});
+
+test('the CSV template downloads with the expected headings', function () {
+    $csv = $this->actingAs($this->editor)->get(route('prospects.import.template', 'csv'))
+        ->assertOk()
+        ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+        ->streamedContent();
+
+    expect($csv)->toContain('"Business name","Contact name",Email,Phone,Website');
+    $this->actingAs($this->editor)->get('/prospects/import/template/pdf')->assertNotFound();
+});
+
+test('an unsupported file type is refused', function () {
+    $file = UploadedFile::fake()->createWithContent('prospects.pdf', 'not a spreadsheet');
+
+    $this->actingAs($this->editor)->post(route('prospects.import'), ['file' => $file])->assertSessionHasErrors('file');
+});
+
 test('the export downloads the filtered prospects as CSV', function () {
     Prospect::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Grand Hotel', 'stage' => ProspectStage::Won]);
     Prospect::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Sunny Homes']);

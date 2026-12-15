@@ -16,6 +16,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import ProspectFields from '@/components/crm/ProspectFields.vue';
+import ImportProspectsDialog from '@/components/prospects/ImportProspectsDialog.vue';
 import type { ProspectFieldValues } from '@/components/crm/ProspectFields.vue';
 import ProspectingSteps from '@/components/crm/ProspectingSteps.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -299,22 +300,6 @@ function openProspect(item: Prospect): void {
 
 // Import
 const importOpen = ref(false);
-const importForm = useForm<{ file: File | null }>({ file: null });
-
-function pickFile(event: Event): void {
-    importForm.file = (event.target as HTMLInputElement).files?.[0] ?? null;
-}
-
-function runImport(): void {
-    importForm.post(prospectRoutes.import.url(), {
-        forceFormData: true,
-        preserveScroll: true,
-        onSuccess: () => {
-            importOpen.value = false;
-            importForm.reset();
-        },
-    });
-}
 
 const exportUrl = computed(() =>
     prospectRoutes.export.url({
@@ -340,7 +325,7 @@ const exportUrl = computed(() =>
                     v-if="canEdit"
                     variant="outline"
                     @click="importOpen = true"
-                    ><Upload /> Import CSV</Button
+                    ><Upload /> Import</Button
                 >
                 <Button v-if="total" variant="outline" as-child>
                     <Link :href="pipelineRoutes.index()"
@@ -379,7 +364,7 @@ const exportUrl = computed(() =>
                     ><Plus /> Add a prospect</Button
                 >
                 <Button variant="outline" @click="importOpen = true"
-                    ><Upload /> Import CSV</Button
+                    ><Upload /> Import</Button
                 >
             </div>
         </EmptyState>
@@ -736,50 +721,7 @@ const exportUrl = computed(() =>
             </SheetContent>
         </Sheet>
 
-        <!-- Import -->
-        <Dialog v-model:open="importOpen">
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Import prospects from CSV</DialogTitle>
-                    <DialogDescription>
-                        Use a spreadsheet saved as CSV with a header row. We
-                        recognise columns like Name, Contact, Email, Phone,
-                        Website, Address, City, Country, Category, Rating and
-                        Reviews. Up to {{ importLimit }} rows; businesses
-                        already in your list are skipped.
-                    </DialogDescription>
-                </DialogHeader>
-                <form class="grid gap-3" @submit.prevent="runImport">
-                    <input
-                        type="file"
-                        accept=".csv,text/csv"
-                        class="text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5 file:text-sm"
-                        @change="pickFile"
-                    />
-                    <InputError :message="importForm.errors.file" />
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            @click="importOpen = false"
-                            >Cancel</Button
-                        >
-                        <Button
-                            type="submit"
-                            :disabled="
-                                !importForm.file || importForm.processing
-                            "
-                        >
-                            <Loader2
-                                v-if="importForm.processing"
-                                class="animate-spin"
-                            />
-                            <Upload v-else /> Import
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+        <ImportProspectsDialog v-model:open="importOpen" :limit="importLimit" />
 
         <!-- Bulk delete -->
         <Dialog v-model:open="confirmDelete">

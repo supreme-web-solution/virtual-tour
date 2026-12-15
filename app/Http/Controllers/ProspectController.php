@@ -24,6 +24,7 @@ use App\Services\Agency\CrmTimeline;
 use App\Services\Agency\ProspectConverter;
 use App\Services\Agency\ProspectImporter;
 use App\Services\Agency\SalesMessageWriter;
+use App\Services\Agency\SpreadsheetFile;
 use App\Services\Credits\CreditService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +34,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -222,17 +224,57 @@ class ProspectController extends Controller
     {
         [$user, $workspace] = $this->workspaceContext($request, 'edit');
 
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:5120']]);
+        $request->validate(['file' => ['required', 'file', 'extensions:csv,txt,xlsx,xlsm', 'max:5120']]);
 
-        $result = $importer->import($workspace, $request->file('file')->getRealPath());
+        $file = $request->file('file');
+        $result = $importer->import($workspace, $file->getRealPath(), $file->getClientOriginalExtension());
 
-        $this->activity->log($workspace->id, $user, 'prospect.imported', "Imported {$result['imported']} prospects from CSV");
+        $this->activity->log($workspace->id, $user, 'prospect.imported', "Imported {$result['imported']} prospects from a file");
 
         $message = __(':imported imported, :skipped skipped (duplicates or rows without a name).', ['imported' => $result['imported'], 'skipped' => $result['skipped']]);
         Inertia::flash('toast', ['type' => $result['imported'] ? 'success' : 'info', 'message' => $message]);
         Inertia::flash('importResult', $result);
 
         return back();
+    }
+
+    /**
+     * A ready-to-fill example file, so people know how to lay out their list.
+     */
+    public function importTemplate(Request $request, string $format, SpreadsheetFile $spreadsheet): BinaryFileResponse|StreamedResponse
+    {
+        $this->workspaceContext($request, 'edit');
+        abort_unless(in_array($format, ['csv', 'xlsx'], true), 404);
+
+        $rows = [
+            ['Business name', 'Contact name', 'Email', 'Phone', 'Website', 'Address', 'City', 'Country', 'Category', 'Rating', 'Reviews', 'Notes'],
+            ['Seaside Boutique Hotel', 'Jordan Smith', 'jordan@seasidehotel.example', '+1 555 0100', 'https://seasidehotel.example', '12 Ocean Drive', 'Miami', 'United States', 'Hotel', '4.6', '312', 'Wants a tour of the rooftop pool'],
+            ['Maple Street Realty', 'Alex Rivera', 'alex@maplerealty.example', '+1 555 0111', 'https://maplerealty.example', '48 Maple Street', 'Austin', 'United States', 'Real estate', '4.8', '97', ''],
+        ];
+
+        if ($format === 'xlsx') {
+            $path = $spreadsheet->writeExcel($rows);
+
+            return response()->download($path, 'prospects-template.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])->deleteFileAfterSend(true);
+        }
+
+        return response()->streamDownload(function () use ($rows): void {
+            $out = fopen('php://output', 'w');
+
+            if ($out === false) {
+                return;
+            }
+
+            fwrite($out, "\xEF\xBB\xBF");
+
+            foreach ($rows as $row) {
+                fputcsv($out, $row, escape: '\\');
+            }
+
+            fclose($out);
+        }, 'prospects-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function export(Request $request): StreamedResponse

@@ -88,10 +88,13 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::post('prospects', [ProspectController::class, 'store'])->name('prospects.store');
     Route::get('prospects/export', [ProspectController::class, 'export'])->middleware('throttle:10,1')->name('prospects.export');
     Route::post('prospects/import', [ProspectController::class, 'import'])->middleware('throttle:10,1')->name('prospects.import');
+    Route::get('prospects/import/template/{format}', [ProspectController::class, 'importTemplate'])->where('format', 'csv|xlsx')->name('prospects.import.template');
     Route::post('prospects/bulk', [ProspectController::class, 'bulk'])->name('prospects.bulk');
     Route::get('discover', [DiscoveryController::class, 'index'])->name('discover.index');
     Route::post('discover', [DiscoveryController::class, 'store'])->middleware('throttle:10,1')->name('discover.store');
     Route::post('discover/{search}/add', [DiscoveryController::class, 'add'])->name('discover.add');
+    Route::delete('discover', [DiscoveryController::class, 'clear'])->name('discover.clear');
+    Route::delete('discover/{search}', [DiscoveryController::class, 'destroy'])->name('discover.destroy');
     Route::get('pipeline', [PipelineController::class, 'index'])->name('pipeline.index');
     Route::get('prospects/{prospect}', [ProspectController::class, 'show'])->name('prospects.show');
     Route::put('prospects/{prospect}', [ProspectController::class, 'update'])->name('prospects.update');
@@ -175,6 +178,7 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::get('billing/return/{reference}', [BillingCheckoutController::class, 'return'])->middleware('throttle:30,1')->name('billing.return');
 
     Route::get('brand', [BrandController::class, 'index'])->name('brand.index');
+    Route::get('brand/logos', [BrandController::class, 'logos'])->name('brand.logos');
     Route::patch('brand', [BrandController::class, 'update'])->name('brand.update');
     Route::patch('brand/channel', [BrandController::class, 'updateChannel'])->name('brand.channel.update');
     Route::post('brand/domain', [BrandController::class, 'storeDomain'])->middleware('throttle:10,1')->name('brand.domain.store');

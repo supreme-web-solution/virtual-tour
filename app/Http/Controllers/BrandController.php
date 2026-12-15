@@ -15,6 +15,7 @@ use App\Services\Cloudflare\SyncCloudflareHostname;
 use App\Services\Domains\BrandPresenter;
 use App\Services\Domains\DomainService;
 use App\Services\Domains\PublicUrl;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -42,17 +43,7 @@ class BrandController extends Controller
         return Inertia::render('brand/Index', [
             'brand' => $workspace->brand(),
             'workspaceName' => $workspace->name,
-            'logos' => MediaAsset::where('workspace_id', $workspace->id)
-                ->whereIn('asset_type', [AssetType::Logo->value, AssetType::Photo->value])
-                ->latest('id')
-                ->limit(60)
-                ->get(['ulid', 'original_filename', 'thumbnail_url', 'asset_type'])
-                ->map(fn (MediaAsset $asset): array => [
-                    'id' => $asset->ulid,
-                    'name' => $asset->original_filename,
-                    'thumbnail_url' => $asset->thumbnail_url,
-                    'is_logo' => $asset->asset_type === AssetType::Logo,
-                ])->sortByDesc('is_logo')->values(),
+            'logo' => $this->selectedLogo($workspace),
             'domain' => $domain === null ? null : [
                 'host' => $domain->host,
                 'status' => $domain->status,
@@ -203,6 +194,53 @@ class BrandController extends Controller
         abort_unless($domain !== null && $this->domains->serves($domain), 404);
 
         return response('ok');
+    }
+
+    /**
+     * One page of images that can be the logo, logos first. Loaded by the
+     * picker as it is scrolled, so the page never carries the whole library.
+     */
+    public function logos(Request $request): JsonResponse
+    {
+        [, $workspace] = $this->context($request);
+
+        $search = trim($request->string('q')->toString());
+
+        $page = MediaAsset::where('workspace_id', $workspace->id)
+            ->whereIn('asset_type', [AssetType::Logo->value, AssetType::Photo->value])
+            ->when($search !== '', fn ($query) => $query->where('original_filename', 'like', '%'.$search.'%'))
+            ->orderByRaw('asset_type = ? desc', [AssetType::Logo->value])
+            ->latest('id')
+            ->simplePaginate(24);
+
+        return response()->json([
+            'data' => $page->getCollection()->map(fn (MediaAsset $asset): array => $this->logoItem($asset))->values(),
+            'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
+        ]);
+    }
+
+    /**
+     * @return array{id: string, name: string|null, thumbnail_url: string|null, is_logo: bool}|null
+     */
+    protected function selectedLogo(Workspace $workspace): ?array
+    {
+        $ulid = $workspace->brand()['logo_asset_id'] ?? null;
+        $asset = $ulid ? MediaAsset::where('workspace_id', $workspace->id)->where('ulid', $ulid)->first() : null;
+
+        return $asset === null ? null : $this->logoItem($asset);
+    }
+
+    /**
+     * @return array{id: string, name: string|null, thumbnail_url: string|null, is_logo: bool}
+     */
+    protected function logoItem(MediaAsset $asset): array
+    {
+        return [
+            'id' => $asset->ulid,
+            'name' => $asset->original_filename,
+            'thumbnail_url' => $asset->thumbnail_url,
+            'is_logo' => $asset->asset_type === AssetType::Logo,
+        ];
     }
 
     /**

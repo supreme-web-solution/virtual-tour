@@ -17,6 +17,8 @@ class ProspectImporter
 {
     public const MAX_ROWS = 2000;
 
+    public function __construct(protected SpreadsheetFile $file) {}
+
     /**
      * Headings each field is recognised by, after lower-casing and trimming.
      *
@@ -41,18 +43,29 @@ class ProspectImporter
     /**
      * @return array{imported: int, skipped: int, unknown_columns: list<string>}
      */
-    public function import(Workspace $workspace, string $path): array
+    public function import(Workspace $workspace, string $path, string $extension = 'csv'): array
     {
-        $handle = fopen($path, 'r');
-        abort_if($handle === false, 422, __('The file could not be read.'));
-
-        $headings = fgetcsv($handle, escape: '\\') ?: [];
-        $columns = $this->mapColumns($headings);
-        abort_unless(isset($columns['name']), 422, __('Add a column called "Name" or "Business name".'));
-
+        $headings = null;
+        $columns = [];
         $imported = $skipped = $rows = 0;
 
-        while (($row = fgetcsv($handle, escape: '\\')) !== false && $rows < self::MAX_ROWS) {
+        foreach ($this->file->rows($path, $extension) as $row) {
+            if ($headings === null) {
+                $headings = $row;
+                $columns = $this->mapColumns($headings);
+                abort_unless(isset($columns['name']), 422, __('Add a column called "Name" or "Business name".'));
+
+                continue;
+            }
+
+            if ($rows >= self::MAX_ROWS) {
+                break;
+            }
+
+            if (array_filter($row, fn ($value) => trim((string) $value) !== '') === []) {
+                continue;
+            }
+
             $rows++;
             $data = $this->rowData($row, $columns);
 
@@ -69,7 +82,7 @@ class ProspectImporter
             $imported++;
         }
 
-        fclose($handle);
+        abort_if($headings === null, 422, __('The file is empty.'));
 
         return [
             'imported' => $imported,

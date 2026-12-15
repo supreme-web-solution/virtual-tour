@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { CircleCheck, CircleDashed, ExternalLink } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import InfoHint from '@/components/InfoHint.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import { Button } from '@/components/ui/button';
@@ -124,7 +125,10 @@ function removeSaved(): void {
                         v-if="field.type === 'toggle'"
                         class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
                     >
-                        <span>{{ field.label }}</span>
+                        <span class="flex items-center gap-1.5"
+                            >{{ field.label }}
+                            <InfoHint v-if="field.info" :text="field.info"
+                        /></span>
                         <Switch
                             :model-value="form[field.name] === true"
                             @update:model-value="
@@ -133,9 +137,12 @@ function removeSaved(): void {
                         />
                     </label>
                     <template v-else>
-                        <Label :for="`setting-${field.name}`">{{
-                            field.label
-                        }}</Label>
+                        <Label
+                            :for="`setting-${field.name}`"
+                            class="flex items-center gap-1.5"
+                            >{{ field.label }}
+                            <InfoHint v-if="field.info" :text="field.info"
+                        /></Label>
                         <NativeSelect
                             v-if="field.type === 'select'"
                             :id="`setting-${field.name}`"
@@ -169,9 +176,10 @@ function removeSaved(): void {
                             :placeholder="
                                 field.hint
                                     ? `Saved (${field.hint}). Type to replace`
-                                    : field.type === 'secret'
-                                      ? 'Paste it here'
-                                      : ''
+                                    : field.placeholder ||
+                                      (field.type === 'secret'
+                                          ? 'Paste it here'
+                                          : '')
                             "
                         />
                     </template>

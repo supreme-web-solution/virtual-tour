@@ -325,3 +325,30 @@ test('machine-made and placeholder addresses are not treated as contacts', funct
     ['you@example.com', false],
     ['logo@2x.png', false],
 ]);
+
+test('a finished search can be removed from the recent list, but a running one cannot', function () {
+    $done = ProspectSearch::factory()->create(['workspace_id' => $this->workspace->id, 'status' => ProspectSearch::COMPLETED]);
+    $running = ProspectSearch::factory()->create(['workspace_id' => $this->workspace->id, 'status' => ProspectSearch::QUEUED, 'results' => null]);
+
+    $this->actingAs($this->owner)->delete(route('discover.destroy', $done))->assertRedirect(route('discover.index'));
+    $this->actingAs($this->owner)->delete(route('discover.destroy', $running));
+
+    expect(ProspectSearch::find($done->id))->toBeNull()
+        ->and(ProspectSearch::find($running->id))->not->toBeNull();
+});
+
+test('clearing recent searches keeps running ones and other workspaces', function () {
+    ProspectSearch::factory()->count(2)->create(['workspace_id' => $this->workspace->id, 'status' => ProspectSearch::COMPLETED]);
+    $running = ProspectSearch::factory()->create(['workspace_id' => $this->workspace->id, 'status' => ProspectSearch::QUEUED, 'results' => null]);
+    $other = ProspectSearch::factory()->create(['status' => ProspectSearch::COMPLETED]);
+
+    $this->actingAs($this->owner)->delete(route('discover.clear'))->assertRedirect(route('discover.index'));
+
+    expect(ProspectSearch::pluck('id')->all())->toEqualCanonicalizing([$running->id, $other->id]);
+});
+
+test('another workspace\'s search cannot be removed', function () {
+    $other = ProspectSearch::factory()->create(['status' => ProspectSearch::COMPLETED]);
+
+    $this->actingAs($this->owner)->delete(route('discover.destroy', $other))->assertNotFound();
+});

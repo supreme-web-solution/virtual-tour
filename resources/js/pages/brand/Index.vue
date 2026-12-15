@@ -13,6 +13,8 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import LogoPicker from '@/components/brand/LogoPicker.vue';
+import InfoHint from '@/components/InfoHint.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -58,12 +60,12 @@ const props = defineProps<{
         gtm_id: string | null;
     };
     workspaceName: string;
-    logos: {
+    logo: {
         id: string;
         name: string | null;
         thumbnail_url: string | null;
         is_logo: boolean;
-    }[];
+    } | null;
     domain: DomainInfo | null;
     dns: { cname_target: string; a_record: string | null };
     features: {
@@ -87,6 +89,8 @@ const page = usePage();
 // used inside this template (see the project memory note).
 const displayName = ref(props.brand.display_name ?? '');
 const logoId = ref(props.brand.logo_asset_id ?? '');
+const chosenLogo = ref(props.logo);
+const pickingLogo = ref(false);
 const primaryColor = ref(props.brand.primary_color ?? '');
 const website = ref(props.brand.website ?? '');
 const ga4Id = ref(props.brand.ga4_id ?? '');
@@ -115,11 +119,7 @@ const brandDirty = computed(
 const previewName = computed(
     () => displayName.value.trim() || props.workspaceName,
 );
-const previewLogo = computed(
-    () =>
-        props.logos.find((logo) => logo.id === logoId.value)?.thumbnail_url ??
-        null,
-);
+const previewLogo = computed(() => chosenLogo.value?.thumbnail_url ?? null);
 const platformName = computed(() => String(page.props.name));
 const previewSite = computed(() =>
     props.features.white_label ? previewName.value : platformName.value,
@@ -128,6 +128,11 @@ const domainError = computed(() => errors.value.host ?? errors.value.plan);
 const canConnect = computed(
     () => !connecting.value && host.value.trim() !== '',
 );
+
+function chooseLogo(logo: typeof props.logo): void {
+    chosenLogo.value = logo;
+    logoId.value = logo?.id ?? '';
+}
 
 function pickColor(event: Event): void {
     primaryColor.value = (event.target as HTMLInputElement).value;
@@ -269,7 +274,13 @@ const records = computed(() =>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid gap-1.5">
-                        <Label for="display-name">Brand name</Label>
+                        <Label
+                            for="display-name"
+                            class="flex items-center gap-1.5"
+                            >Brand name
+                            <InfoHint
+                                text="The name visitors see at the top of your public pages. Leave empty to use your workspace name."
+                        /></Label>
                         <Input
                             id="display-name"
                             v-model="displayName"
@@ -279,7 +290,11 @@ const records = computed(() =>
                         <InputError :message="errors.display_name" />
                     </div>
                     <div class="grid gap-1.5">
-                        <Label for="website">Website</Label>
+                        <Label for="website" class="flex items-center gap-1.5"
+                            >Website
+                            <InfoHint
+                                text="Your agency website. It is linked from your public pages."
+                        /></Label>
                         <Input
                             id="website"
                             v-model="website"
@@ -289,7 +304,11 @@ const records = computed(() =>
                         <InputError :message="errors.website" />
                     </div>
                     <div class="grid gap-1.5">
-                        <Label for="color">Brand colour</Label>
+                        <Label for="color" class="flex items-center gap-1.5"
+                            >Brand colour
+                            <InfoHint
+                                text="The colour of the bar at the top of your public pages. Pick one or type a hex code like #2563eb."
+                        /></Label>
                         <div class="flex gap-2">
                             <input
                                 id="color"
@@ -311,49 +330,48 @@ const records = computed(() =>
                 </div>
 
                 <div class="grid gap-1.5">
-                    <Label>Logo</Label>
-                    <div
-                        v-if="logos.length"
-                        class="flex flex-wrap gap-2"
-                        role="radiogroup"
-                        aria-label="Logo"
-                    >
-                        <button
-                            type="button"
-                            class="flex h-14 w-20 items-center justify-center rounded-md border text-xs text-muted-foreground"
-                            :class="!logoId ? 'ring-2 ring-primary' : ''"
-                            role="radio"
-                            :aria-checked="!logoId"
-                            @click="logoId = ''"
-                        >
-                            None
-                        </button>
-                        <button
-                            v-for="logo in logos"
-                            :key="logo.id"
-                            type="button"
-                            class="h-14 w-20 overflow-hidden rounded-md border bg-muted"
-                            :class="
-                                logoId === logo.id ? 'ring-2 ring-primary' : ''
-                            "
-                            role="radio"
-                            :aria-checked="logoId === logo.id"
-                            :title="logo.name ?? undefined"
-                            @click="logoId = logo.id"
+                    <Label class="flex items-center gap-1.5"
+                        >Logo
+                        <InfoHint
+                            text="Shown on your public tour and video pages. Pick a logo you uploaded, or any image from your media library."
+                    /></Label>
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="flex h-16 w-24 items-center justify-center overflow-hidden rounded-md border bg-muted"
                         >
                             <img
-                                v-if="logo.thumbnail_url"
-                                :src="logo.thumbnail_url"
-                                :alt="logo.name ?? 'Logo'"
+                                v-if="chosenLogo?.thumbnail_url"
+                                :src="chosenLogo.thumbnail_url"
+                                :alt="chosenLogo.name ?? 'Logo'"
                                 class="size-full object-contain"
                             />
-                        </button>
+                            <span v-else class="text-xs text-muted-foreground"
+                                >No logo</span
+                            >
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="pickingLogo = true"
+                        >
+                            {{ chosenLogo ? 'Change logo' : 'Choose logo' }}
+                        </Button>
+                        <Button
+                            v-if="chosenLogo"
+                            type="button"
+                            variant="ghost"
+                            @click="chooseLogo(null)"
+                            >Remove</Button
+                        >
                     </div>
-                    <p v-else class="text-sm text-muted-foreground">
-                        Upload a logo in the media library first.
-                    </p>
                     <InputError :message="errors.logo_asset_id" />
                 </div>
+
+                <LogoPicker
+                    v-model:open="pickingLogo"
+                    :selected="chosenLogo"
+                    @pick="chooseLogo"
+                />
 
                 <div v-if="features.tracking" class="space-y-3 border-t pt-4">
                     <div>
@@ -366,7 +384,13 @@ const records = computed(() =>
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div class="grid gap-1.5">
-                            <Label for="ga4-id">GA4 measurement ID</Label>
+                            <Label
+                                for="ga4-id"
+                                class="flex items-center gap-1.5"
+                                >GA4 measurement ID
+                                <InfoHint
+                                    text="Find it in Google Analytics under Admin, Data streams. It starts with G- followed by letters and numbers."
+                            /></Label>
                             <Input
                                 id="ga4-id"
                                 v-model="ga4Id"
@@ -377,7 +401,13 @@ const records = computed(() =>
                             <InputError :message="errors.ga4_id" />
                         </div>
                         <div class="grid gap-1.5">
-                            <Label for="gtm-id">Tag Manager container ID</Label>
+                            <Label
+                                for="gtm-id"
+                                class="flex items-center gap-1.5"
+                                >Tag Manager container ID
+                                <InfoHint
+                                    text="Find it at the top of Google Tag Manager. It starts with GTM- followed by letters and numbers."
+                            /></Label>
                             <Input
                                 id="gtm-id"
                                 v-model="gtmId"
@@ -447,7 +477,11 @@ const records = computed(() =>
             /></label>
 
             <div class="grid max-w-md gap-2">
-                <Label for="channel-slug">Channel address</Label>
+                <Label for="channel-slug" class="flex items-center gap-1.5"
+                    >Channel address
+                    <InfoHint
+                        text="The last part of your public channel link. Use lowercase letters, numbers and dashes."
+                /></Label>
                 <div
                     class="flex items-center gap-1 text-sm text-muted-foreground"
                 >

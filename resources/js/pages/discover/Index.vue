@@ -14,6 +14,7 @@ import {
     Search,
     SearchX,
     Star,
+    X,
 } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { BUSINESS_TYPES } from '@/components/discover/businessTypes';
@@ -28,7 +29,9 @@ import type {
 } from '@/components/discover/types';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import ProgressBorder from '@/components/ProgressBorder.vue';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import WorkingState from '@/components/WorkingState.vue';
 import { timeAgo } from '@/lib/format';
 import discoverRoutes from '@/routes/discover';
@@ -68,6 +71,11 @@ const searching = ref(false);
 const initial = ref<SearchCriteria>(blank());
 
 function newSearch(criteria: Partial<SearchCriteria> = {}): void {
+    // One search at a time: the next can start once this one finishes.
+    if (pending.value) {
+        return;
+    }
+
     initial.value = { ...blank(), ...criteria };
     searching.value = true;
 }
@@ -97,6 +105,37 @@ const { start, stop } = usePoll(
 
 watch(pending, (value) => (value ? start() : stop()));
 onMounted(() => pending.value && start());
+
+const collapsedCount = 6;
+const showAllSearches = ref(false);
+const visibleSearches = computed(() => {
+    if (showAllSearches.value || props.searches.length <= collapsedCount) {
+        return props.searches;
+    }
+
+    // Keep the open search in view even when it is further down the list.
+    const shown = props.searches.slice(0, collapsedCount);
+    const current = props.searches.find(
+        (item) => item.id === props.selected?.id,
+    );
+
+    return current && !shown.includes(current)
+        ? [...shown.slice(0, collapsedCount - 1), current]
+        : shown;
+});
+const isRunning = (item: { status: string }): boolean =>
+    item.status === 'queued' || item.status === 'running';
+const finishedCount = computed(
+    () => props.searches.filter((item) => !isRunning(item)).length,
+);
+
+function removeSearch(id: string): void {
+    router.delete(discoverRoutes.destroy.url(id), { preserveScroll: true });
+}
+
+function clearFinished(): void {
+    router.delete(discoverRoutes.clear.url(), { preserveScroll: true });
+}
 
 function open(id: string): void {
     router.get(
@@ -230,9 +269,17 @@ const statusLabel: Record<SearchStatus, string> = {
                     }}</span>
                     of {{ allowance.limit }} searches left this month
                 </p>
-                <Button v-if="canEdit" @click="newSearch()"
-                    ><Search /> New search</Button
+                <ProgressBorder
+                    v-if="canEdit"
+                    :active="pending"
+                    class="rounded-md"
                 >
+                    <Button :disabled="pending" @click="newSearch()">
+                        <Spinner v-if="pending" />
+                        <Search v-else />
+                        {{ pending ? 'Searching…' : 'New search' }}
+                    </Button>
+                </ProgressBorder>
             </div>
         </PageHeader>
 
@@ -257,67 +304,101 @@ const statusLabel: Record<SearchStatus, string> = {
             class="space-y-2"
             aria-label="Recent searches"
         >
-            <h2 class="text-sm font-medium text-muted-foreground">
-                Recent searches
-            </h2>
-            <div class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
-                <button
-                    v-for="item in searches"
-                    :key="item.id"
-                    type="button"
-                    class="w-60 shrink-0 snap-start rounded-xl border bg-card p-3 text-left text-sm shadow-xs transition hover:border-foreground/30"
-                    :class="
-                        selected?.id === item.id
-                            ? 'border-primary ring-2 ring-primary/30'
-                            : ''
-                    "
-                    :aria-current="selected?.id === item.id"
-                    @click="open(item.id)"
-                >
-                    <p class="truncate font-medium first-letter:uppercase">
-                        {{ item.what }}
-                    </p>
-                    <p class="truncate text-xs text-muted-foreground">
-                        {{ item.where }}
-                    </p>
-                    <p
-                        class="mt-2 flex items-center justify-between gap-2 text-xs"
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-sm font-medium text-muted-foreground">
+                    Recent searches
+                    <span class="font-normal tabular-nums"
+                        >({{ searches.length }})</span
                     >
-                        <span
-                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5"
-                            :class="{
-                                'bg-sky-500/15 text-sky-700 dark:text-sky-300':
-                                    item.status === 'queued' ||
-                                    item.status === 'running',
-                                'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300':
-                                    item.status === 'completed',
-                                'bg-destructive/10 text-destructive':
-                                    item.status === 'failed',
-                            }"
-                        >
-                            <Loader2
-                                v-if="
-                                    item.status === 'queued' ||
-                                    item.status === 'running'
-                                "
-                                class="size-3 animate-spin"
-                            />
-                            <template v-if="item.status === 'completed'"
-                                >{{ item.results_count }} found<template
-                                    v-if="item.added_count"
-                                    >, {{ item.added_count }} added</template
-                                ></template
-                            >
-                            <template v-else>{{
-                                statusLabel[item.status]
-                            }}</template>
-                        </span>
-                        <span class="text-muted-foreground">{{
-                            timeAgo(item.created_at)
-                        }}</span>
-                    </p>
+                </h2>
+                <button
+                    v-if="canEdit && finishedCount > 1"
+                    type="button"
+                    class="text-xs text-muted-foreground underline-offset-4 hover:text-destructive hover:underline"
+                    @click="clearFinished"
+                >
+                    Clear finished
                 </button>
             </div>
+            <ul class="flex flex-wrap gap-2">
+                <li
+                    v-for="item in visibleSearches"
+                    :key="item.id"
+                    class="group flex max-w-full items-center rounded-full border bg-card text-sm shadow-xs transition"
+                    :class="
+                        selected?.id === item.id
+                            ? 'border-primary ring-2 ring-primary/25'
+                            : 'hover:border-foreground/30'
+                    "
+                >
+                    <button
+                        type="button"
+                        class="flex min-w-0 items-center gap-2 rounded-l-full py-1.5 pr-1 pl-3 text-left"
+                        :class="canEdit && !isRunning(item) ? '' : 'pr-3'"
+                        :aria-current="selected?.id === item.id"
+                        :title="`${item.what} in ${item.where}`"
+                        @click="open(item.id)"
+                    >
+                        <Loader2
+                            v-if="isRunning(item)"
+                            class="size-3.5 shrink-0 animate-spin text-sky-600"
+                        />
+                        <span
+                            v-else
+                            class="size-2 shrink-0 rounded-full"
+                            :class="
+                                item.status === 'failed'
+                                    ? 'bg-destructive'
+                                    : 'bg-emerald-500'
+                            "
+                        />
+                        <span
+                            class="truncate font-medium first-letter:uppercase"
+                            >{{ item.what }}</span
+                        >
+                        <span
+                            class="hidden truncate text-muted-foreground sm:inline"
+                            >· {{ item.where }}</span
+                        >
+                        <span
+                            class="shrink-0 text-xs text-muted-foreground tabular-nums"
+                        >
+                            <template v-if="item.status === 'completed'"
+                                >({{ item.results_count }} found<template
+                                    v-if="item.added_count"
+                                >
+                                    · {{ item.added_count }} added</template
+                                >)</template
+                            >
+                            <template v-else
+                                >({{ statusLabel[item.status] }})</template
+                            >
+                        </span>
+                    </button>
+                    <button
+                        v-if="canEdit && !isRunning(item)"
+                        type="button"
+                        class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :aria-label="`Remove search ${item.what} in ${item.where}`"
+                        title="Remove from recent searches"
+                        @click="removeSearch(item.id)"
+                    >
+                        <X class="size-3.5" />
+                    </button>
+                </li>
+            </ul>
+            <button
+                v-if="searches.length > collapsedCount"
+                type="button"
+                class="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                @click="showAllSearches = !showAllSearches"
+            >
+                {{
+                    showAllSearches
+                        ? 'Show fewer'
+                        : `Show all ${searches.length}`
+                }}
+            </button>
         </nav>
 
         <!-- Results -->
@@ -329,7 +410,7 @@ const statusLabel: Record<SearchStatus, string> = {
                 description="Pick a kind of business and a city. We bring back names, ratings, phone numbers and who has no website yet."
             >
                 <div v-if="canEdit" class="flex flex-col items-center gap-4">
-                    <Button size="lg" @click="newSearch()"
+                    <Button size="lg" :disabled="pending" @click="newSearch()"
                         ><Search /> Start your first search</Button
                     >
                     <div
@@ -452,7 +533,10 @@ const statusLabel: Record<SearchStatus, string> = {
                     title="That search did not finish"
                     :description="selected.error ?? 'Please try again.'"
                 >
-                    <Button v-if="canEdit" @click="newSearch(selected.criteria)"
+                    <Button
+                        v-if="canEdit"
+                        :disabled="pending"
+                        @click="newSearch(selected.criteria)"
                         ><RotateCw /> Try again</Button
                     >
                 </EmptyState>
@@ -463,7 +547,10 @@ const statusLabel: Record<SearchStatus, string> = {
                     title="Nothing matched"
                     description="Try a bigger city, another kind of business, or fewer filters."
                 >
-                    <Button v-if="canEdit" @click="newSearch(selected.criteria)"
+                    <Button
+                        v-if="canEdit"
+                        :disabled="pending"
+                        @click="newSearch(selected.criteria)"
                         ><RotateCw /> Change and search again</Button
                     >
                 </EmptyState>

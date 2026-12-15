@@ -23,6 +23,55 @@ class PlatformSettings
     protected const CACHE_KEY = 'platform-settings';
 
     /**
+     * What each box is for (shown in a tooltip) and an example of what goes in
+     * it, keyed by field name. Kept apart from the field definitions so those
+     * stay short.
+     *
+     * @return array<string, array{info: string, placeholder: string}>
+     */
+    protected function guidance(): array
+    {
+        $price = fn (string $info, string $example): array => ['info' => $info, 'placeholder' => $example];
+
+        return [
+            'openai_key' => ['info' => 'The secret key from your OpenAI account. It lets the app write text, read photos and enhance them.', 'placeholder' => 'sk-…'],
+            'cloudinary_name' => ['info' => 'The name of your Cloudinary account, shown at the top of its dashboard.', 'placeholder' => 'e.g. my-company'],
+            'cloudinary_key' => ['info' => 'The API key from Cloudinary, under Settings, API keys.', 'placeholder' => 'e.g. 123456789012345'],
+            'cloudinary_secret' => ['info' => 'The API secret that goes with the key above. Keep it private.', 'placeholder' => 'Paste the API secret'],
+            'skybox_key' => ['info' => 'Your Skybox API key. It lets the app make 360° rooms from text or photos.', 'placeholder' => 'Paste the Skybox key'],
+            'skybox_webhook' => ['info' => 'An optional password Skybox sends back with finished rooms, so the app knows the message is real. Leave empty if unsure.', 'placeholder' => 'Optional'],
+            'fal_key' => ['info' => 'Your fal.ai key. It is used for videos, music and 4x photo upscales.', 'placeholder' => 'Paste the fal.ai key'],
+            'mindcase_key' => ['info' => 'Your Mindcase key. It powers Find businesses.', 'placeholder' => 'Paste the Mindcase key'],
+            'cloudflare_token' => ['info' => 'A Cloudflare token allowed to manage custom hostnames for your zone.', 'placeholder' => 'Paste the Cloudflare token'],
+            'cloudflare_zone' => ['info' => 'The Zone ID of your domain, found on the Cloudflare overview page.', 'placeholder' => 'e.g. 023e105f4ecef8ad9ca31a8372d0c353'],
+            'cloudflare_origin' => ['info' => 'The address agency domains point at. It must already exist in your Cloudflare DNS.', 'placeholder' => 'e.g. app.yourplatform.com'],
+            'mail_mailer' => ['info' => 'Send for real once your sending domain is verified. Choose the test option to keep emails in the log only.', 'placeholder' => ''],
+            'resend_key' => ['info' => 'The API key from your Resend account. It is used to send every email.', 'placeholder' => 're_…'],
+            'mail_from_address' => ['info' => 'The address emails come from. Its domain must be verified in Resend.', 'placeholder' => 'e.g. hello@yourplatform.com'],
+            'mail_from_name' => ['info' => 'The name people see as the sender.', 'placeholder' => 'e.g. Tourverse'],
+            'plan_checkout' => ['info' => 'When on, agencies can pay for plans by card. When off, you assign plans by hand.', 'placeholder' => ''],
+            'plan_stripe_key' => ['info' => 'Your Stripe secret key, from the Stripe dashboard under Developers, API keys.', 'placeholder' => 'sk_live_…'],
+            'plan_paypal_id' => ['info' => 'The client ID of your PayPal app, from the PayPal developer dashboard.', 'placeholder' => 'Paste the PayPal client ID'],
+            'plan_paypal_secret' => ['info' => 'The client secret that goes with the PayPal client ID.', 'placeholder' => 'Paste the PayPal secret'],
+            'credits_photo_analysis' => $price('Credits taken when AI reads a set of photos before building a tour.', 'e.g. 1'),
+            'credits_photo_enhance' => $price('Credits taken each time a photo is enhanced.', 'e.g. 3'),
+            'credits_photo_upscale' => $price('Credits taken each time a photo is made 4 times larger.', 'e.g. 4'),
+            'credits_scene_plan' => $price('Credits taken when AI plans the scenes of a tour from a description.', 'e.g. 1'),
+            'credits_text_to_panorama' => $price('Credits taken for each 360° room made from a written description.', 'e.g. 5'),
+            'credits_photo_to_panorama' => $price('Credits taken for each 360° room made from a photo.', 'e.g. 5'),
+            'credits_video_storyboard' => $price('Credits taken when AI plans the shots of a video.', 'e.g. 1'),
+            'credits_video_clip' => $price('Credits taken for every second of video made. A 5 second clip costs five times this.', 'e.g. 2'),
+            'credits_music_track' => $price('Credits taken for each music track made.', 'e.g. 3'),
+            'credits_listing_extraction' => $price('Credits taken when a listing link is read and its details pulled out.', 'e.g. 1'),
+            'credits_sales_message' => $price('Credits taken each time AI writes a sales message.', 'e.g. 1'),
+            'credits_proposal' => $price('Credits taken each time AI writes a proposal.', 'e.g. 2'),
+            'starter_credits' => ['info' => 'Credits a new account gets when it signs up, before any plan.', 'placeholder' => 'e.g. 20'],
+            'daily_email_limit' => ['info' => 'The most sales emails one agency can send in a day. It protects your sending reputation.', 'placeholder' => 'e.g. 50'],
+            'max_owned_workspaces' => ['info' => 'How many workspaces one person can create and own.', 'placeholder' => 'e.g. 10'],
+        ];
+    }
+
+    /**
      * The server's own values for anything currently overridden.
      *
      * @var array<string, mixed>
@@ -260,6 +309,7 @@ class PlatformSettings
     {
         $stored = rescue(fn (): array => $this->stored(), [], false);
         $groups = [];
+        $guidance = $this->guidance();
 
         foreach ($this->groups() as $id => $group) {
             $fields = [];
@@ -273,6 +323,8 @@ class PlatformSettings
                     'label' => $field['label'],
                     'type' => $field['type'],
                     'help' => $field['help'] ?? '',
+                    'info' => $guidance[$name]['info'] ?? '',
+                    'placeholder' => $guidance[$name]['placeholder'] ?? '',
                     'options' => collect($field['options'] ?? [])->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values()->all(),
                     'value' => $secret ? '' : ($field['type'] === 'toggle' ? (bool) $current : (string) ($current ?? '')),
                     'hint' => $secret && filled($current) ? '••••'.substr((string) $current, -4) : null,

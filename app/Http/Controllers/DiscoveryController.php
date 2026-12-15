@@ -124,6 +124,42 @@ class DiscoveryController extends Controller
     }
 
     /**
+     * Remove one search from the recent list. Prospects already added from it
+     * stay. A search still running cannot be removed.
+     */
+    public function destroy(Request $request, ProspectSearch $search): RedirectResponse
+    {
+        [, $workspace] = $this->workspaceContext($request, 'edit');
+        abort_unless($search->workspace_id === $workspace->id, 404);
+
+        if (in_array($search->status, ['queued', 'running'], true)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('This search is still running. You can remove it once it finishes.')]);
+
+            return back();
+        }
+
+        $search->delete();
+
+        return to_route('discover.index');
+    }
+
+    /**
+     * Clear every finished search from the recent list.
+     */
+    public function clear(Request $request): RedirectResponse
+    {
+        [, $workspace] = $this->workspaceContext($request, 'edit');
+
+        $count = ProspectSearch::where('workspace_id', $workspace->id)
+            ->whereNotIn('status', ['queued', 'running'])
+            ->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Removed :count search.|Removed :count searches.', $count)]);
+
+        return to_route('discover.index');
+    }
+
+    /**
      * Add chosen results to the prospect list.
      */
     public function add(Request $request, ProspectSearch $search): RedirectResponse
