@@ -13,6 +13,7 @@ use App\Models\VirtualTour;
 use App\Models\Workspace;
 use App\Services\ActivityLogger;
 use App\Services\Agency\ProjectFlow;
+use App\Support\MailFailure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -275,7 +276,7 @@ class ProjectController extends Controller
         } catch (Throwable $exception) {
             report($exception);
 
-            throw ValidationException::withMessages(['via' => __('The email could not be sent. Please check the address and try again.')]);
+            throw ValidationException::withMessages(['via' => MailFailure::message($exception)]);
         }
     }
 

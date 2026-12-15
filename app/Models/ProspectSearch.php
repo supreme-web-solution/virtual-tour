@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A business search ("hotels in Lagos"). Results are kept on the search so
+ * A business search ("hotels in Austin"). Results are kept on the search so
  * the agency can review them and add the ones it wants as prospects.
  *
  * @property int $id
@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $category
  * @property string|null $keyword
  * @property string $location
- * @property array{max_results?: int, min_rating?: float|null, min_reviews?: int|null, website?: string}|null $filters
+ * @property array{max_results?: int, min_rating?: float|null, min_reviews?: int|null, website?: string, terms?: list<array{keyword: string, category: string|null}>, step?: int}|null $filters
  * @property string $provider
  * @property string|null $provider_job_id
  * @property string $status

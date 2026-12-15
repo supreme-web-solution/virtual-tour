@@ -173,7 +173,7 @@ class Property extends Model
     }
 
     /**
-     * A single-line location summary, e.g. "Lekki, Lagos, Nigeria".
+     * A single-line location summary, e.g. "Downtown, Austin, United States".
      */
     public function locationLabel(): ?string
     {

@@ -36,7 +36,7 @@ A few important decisions are made up front to avoid unnecessary services, dupli
 | AI music                     | Google Lyria                                                   |
 | Video assembly               | FFmpeg                                                         |
 | Public tour hosting          | Laravel application and Cloudinary CDN                         |
-| Payments                     | Existing payment infrastructure, Paystack/Stripe when required |
+| Payments                     | Existing payment infrastructure, Stripe/PayPal when required |
 
 ### Important provider decisions
 
@@ -460,7 +460,7 @@ Allow users to describe an entire property or individual rooms.
 
 Example:
 
-> "A modern luxury four-bedroom apartment in Lagos, contemporary African interior design, large windows, marble flooring, warm natural lighting and premium furnishings."
+> "A modern luxury four-bedroom apartment in Austin, contemporary interior design, large windows, marble flooring, warm natural lighting and premium furnishings."
 
 ### User inputs
 

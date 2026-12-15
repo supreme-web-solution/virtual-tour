@@ -7,7 +7,7 @@ import {
     Camera,
     Copy,
     Info,
-    Loader2,
+    ScanSearch,
 } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import GenerationList from '@/components/ai/GenerationList.vue';
@@ -20,6 +20,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import WorkingState from '@/components/WorkingState.vue';
 import { useGenerationStatus } from '@/composables/useGenerationStatus';
 import aiStudio from '@/routes/ai-studio';
 import analyses from '@/routes/ai-studio/analyses';
@@ -156,13 +157,18 @@ function submit(): void {
             <GenerationStatusBadge :status="analysis.status" />
         </div>
 
-        <div
+        <WorkingState
             v-if="analysis.is_active"
-            class="flex flex-col items-center gap-3 rounded-lg border bg-card p-10 text-center shadow-sm"
-        >
-            <Loader2 class="size-8 animate-spin text-muted-foreground" />
-            <p class="text-sm font-medium">Analysing {{ analysis.title }}…</p>
-        </div>
+            :icon="ScanSearch"
+            :title="`Analysing ${analysis.title}`"
+            :steps="[
+                'Looking at your photos…',
+                'Recognising rooms and spaces…',
+                'Working out what makes each one stand out…',
+                'Almost there…',
+            ]"
+            hint="You can leave this page and come back later."
+        />
 
         <div
             v-else-if="analysis.status === 'failed'"

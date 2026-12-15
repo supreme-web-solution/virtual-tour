@@ -261,7 +261,7 @@ test('a listing link becomes a property and a tour of its chosen photos', functi
         ->assertJsonPath('tour.total', 2);
 
     $tour = VirtualTour::where('ulid', $response->json('tour.id'))->sole();
-    expect($tour->property?->name)->toBe('Lekki Garden Villa')
+    expect($tour->property?->name)->toBe('Maple Garden Villa')
         ->and($import->refresh()->status)->toBe('completed');
 
     finishPanoramas($this->panoramaProvider);

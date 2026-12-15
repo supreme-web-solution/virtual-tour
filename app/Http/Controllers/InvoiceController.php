@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\HostingStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\PackageBilling;
+use App\Enums\PaymentProvider;
 use App\Http\Controllers\Concerns\ResolvesCurrentWorkspace;
 use App\Models\Client;
 use App\Models\HostingSubscription;
 use App\Models\Invoice;
+use App\Models\PaymentAccount;
 use App\Models\Project;
 use App\Models\ServicePackage;
 use App\Models\VirtualTour;
@@ -53,6 +55,7 @@ class InvoiceController extends Controller
             ])->values(),
             'summary' => $this->summary($invoices, $hosting),
             'settings' => Billing::settings($workspace),
+            'providers' => $this->providers($workspace, $role->canManage()),
             'prefill' => $this->prefill($request, $workspace),
             'currency' => $workspace->agencyProfile()['currency'],
             'clients' => Client::where('workspace_id', $workspace->id)->orderBy('name')->get(['ulid', 'name'])
@@ -64,6 +67,35 @@ class InvoiceController extends Controller
             'canEdit' => $role->canEdit(),
             'canManage' => $role->canManage(),
         ]);
+    }
+
+    /**
+     * Every payment provider, with what is connected. Keys are never sent back.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function providers(Workspace $workspace, bool $canManage): array
+    {
+        $accounts = PaymentAccount::where('workspace_id', $workspace->id)->get()->keyBy(fn (PaymentAccount $account): string => $account->provider->value);
+        $currency = $workspace->agencyProfile()['currency'];
+
+        return array_map(function (PaymentProvider $provider) use ($accounts, $currency, $canManage): array {
+            $account = $accounts->get($provider->value);
+
+            return [
+                'value' => $provider->value,
+                'label' => $provider->label(),
+                'best_for' => $provider->bestFor(),
+                'keys_url' => $provider->keysUrl(),
+                'fields' => $provider->fields(),
+                'works_with_currency' => in_array($currency, $provider->currencies(), true),
+                'connected' => $account !== null,
+                'enabled' => (bool) $account?->enabled,
+                'test_mode' => (bool) $account?->isTestMode(),
+                'hint' => $canManage ? $account?->hint() : null,
+                'webhook_url' => $canManage && $account ? route('webhooks.payments', $account->webhook_key) : null,
+            ];
+        }, PaymentProvider::cases());
     }
 
     /**

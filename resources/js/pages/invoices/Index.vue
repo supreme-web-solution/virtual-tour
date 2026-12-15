@@ -4,11 +4,13 @@ import { Check, Copy, Mail, Plus, Receipt, Repeat, Wallet } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import HostingDialog from '@/components/billing/HostingDialog.vue';
 import InvoiceDialog from '@/components/billing/InvoiceDialog.vue';
+import PaymentProviders from '@/components/billing/PaymentProviders.vue';
 import { billingField, invoiceStatus } from '@/components/billing/types';
 import type {
     HostingRow,
     InvoicePrefill,
     InvoiceRow,
+    PaymentProviderCard,
     PaymentSettings,
     PlanOption,
     TourOption,
@@ -49,6 +51,7 @@ const props = defineProps<{
         }[];
     };
     settings: PaymentSettings;
+    providers: PaymentProviderCard[];
     prefill: InvoicePrefill | null;
     currency: string;
     clients: Option[];
@@ -83,8 +86,21 @@ const cards = computed(() => [
 ]);
 
 const needsPaymentDetails = computed(
-    () => !props.settings.payment_link && !props.settings.instructions,
+    () =>
+        !props.settings.payment_link &&
+        !props.settings.instructions &&
+        !props.providers.some(
+            (provider) => provider.enabled && provider.works_with_currency,
+        ),
 );
+
+const paidVia = (invoice: InvoiceRow): string => {
+    const provider = props.providers.find(
+        (item) => item.value === invoice.paid_method,
+    );
+
+    return provider ? ` by ${provider.label}` : '';
+};
 
 const creating = ref(props.prefill !== null);
 const addingHosting = ref(false);
@@ -190,7 +206,7 @@ function saveSettings(): void {
             @click="tab = 'payment'"
         >
             <span class="font-semibold">Tell clients how to pay you.</span>
-            Add your payment link or bank details so it shows on every invoice →
+            Connect Stripe or PayPal, or add your bank details →
         </button>
 
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -256,7 +272,7 @@ function saveSettings(): void {
                             {{ invoice.description }} ·
                             {{
                                 invoice.status === 'paid'
-                                    ? `paid ${formatDate(invoice.paid_at)}`
+                                    ? `paid ${formatDate(invoice.paid_at)}${paidVia(invoice)}`
                                     : `due ${formatDate(invoice.due_on)}`
                             }}
                         </p>
@@ -422,78 +438,89 @@ function saveSettings(): void {
             </ul>
         </template>
 
-        <form
-            v-else
-            class="max-w-xl space-y-4 rounded-xl border bg-card p-5"
-            @submit.prevent="saveSettings"
-        >
-            <p class="text-sm text-muted-foreground">
-                Clients pay you directly. Money never passes through Tourverse;
-                you mark each invoice paid when it arrives.
-            </p>
-            <fieldset :disabled="!canManage" class="space-y-4">
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Your online payment link
-                    <input
-                        v-model="settingsForm.payment_link"
-                        type="url"
-                        placeholder="https://paystack.com/pay/your-page"
-                        :class="billingField"
-                    />
-                    <span class="text-xs font-normal text-muted-foreground"
-                        >From Paystack, Flutterwave, Stripe, PayPal or any
-                        other. Invoices show a “Pay online” button.</span
-                    >
-                    <InputError :message="settingsForm.errors.payment_link" />
-                </label>
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Bank details or other instructions
-                    <Textarea
-                        v-model="settingsForm.instructions"
-                        rows="4"
-                        placeholder="Bank name, account name, account number"
-                    />
-                </label>
-                <label class="flex items-start gap-2 text-sm">
-                    <input
-                        v-model="settingsForm.send_reminders"
-                        type="checkbox"
-                        class="mt-0.5 size-4 accent-primary"
-                    />
-                    Email a reminder 1 and 7 days after an invoice is due
-                </label>
-                <label class="flex items-start gap-2 text-sm">
-                    <input
-                        v-model="settingsForm.suspend_unpaid"
-                        type="checkbox"
-                        class="mt-0.5 size-4 accent-primary"
-                    />
-                    Pause a client's tour when their regular payment is unpaid
-                </label>
-                <label
-                    v-if="settingsForm.suspend_unpaid"
-                    class="flex items-center gap-2 text-sm"
-                >
-                    Days to wait after the due date
-                    <input
-                        v-model.number="settingsForm.grace_days"
-                        type="number"
-                        min="1"
-                        max="90"
-                        :class="[billingField, '!w-20']"
-                    />
-                </label>
-            </fieldset>
-            <Button
-                v-if="canManage"
-                type="submit"
-                :disabled="settingsForm.processing"
-                >Save</Button
+        <div v-else class="max-w-4xl space-y-6">
+            <PaymentProviders
+                :providers="providers"
+                :currency="currency"
+                :can-manage="canManage"
+            />
+
+            <form
+                class="max-w-xl space-y-4 rounded-xl border bg-card p-5"
+                @submit.prevent="saveSettings"
             >
-            <p v-else class="text-xs text-muted-foreground">
-                Only owners and admins can change this.
-            </p>
-        </form>
+                <h2 class="font-semibold">Other ways to pay, and reminders</h2>
+                <p class="text-sm text-muted-foreground">
+                    For bank transfer or your own payment link, mark the invoice
+                    paid yourself when the money arrives.
+                </p>
+                <fieldset :disabled="!canManage" class="space-y-4">
+                    <label class="grid gap-1.5 text-sm font-medium">
+                        Your online payment link
+                        <input
+                            v-model="settingsForm.payment_link"
+                            type="url"
+                            placeholder="https://buy.stripe.com/your-link"
+                            :class="billingField"
+                        />
+                        <span class="text-xs font-normal text-muted-foreground"
+                            >From Stripe, PayPal or any other. Invoices show a
+                            “Pay online” button.</span
+                        >
+                        <InputError
+                            :message="settingsForm.errors.payment_link"
+                        />
+                    </label>
+                    <label class="grid gap-1.5 text-sm font-medium">
+                        Bank details or other instructions
+                        <Textarea
+                            v-model="settingsForm.instructions"
+                            rows="4"
+                            placeholder="Bank name, account name, account number"
+                        />
+                    </label>
+                    <label class="flex items-start gap-2 text-sm">
+                        <input
+                            v-model="settingsForm.send_reminders"
+                            type="checkbox"
+                            class="mt-0.5 size-4 accent-primary"
+                        />
+                        Email a reminder 1 and 7 days after an invoice is due
+                    </label>
+                    <label class="flex items-start gap-2 text-sm">
+                        <input
+                            v-model="settingsForm.suspend_unpaid"
+                            type="checkbox"
+                            class="mt-0.5 size-4 accent-primary"
+                        />
+                        Pause a client's tour when their regular payment is
+                        unpaid
+                    </label>
+                    <label
+                        v-if="settingsForm.suspend_unpaid"
+                        class="flex items-center gap-2 text-sm"
+                    >
+                        Days to wait after the due date
+                        <input
+                            v-model.number="settingsForm.grace_days"
+                            type="number"
+                            min="1"
+                            max="90"
+                            :class="[billingField, '!w-20']"
+                        />
+                    </label>
+                </fieldset>
+                <Button
+                    v-if="canManage"
+                    type="submit"
+                    :disabled="settingsForm.processing"
+                    >Save</Button
+                >
+                <p v-else class="text-xs text-muted-foreground">
+                    Only owners and admins can change this.
+                </p>
+            </form>
+        </div>
 
         <InvoiceDialog
             v-model:open="creating"

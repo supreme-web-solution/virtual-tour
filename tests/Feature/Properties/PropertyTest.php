@@ -22,15 +22,15 @@ function memberOf(User $owner, WorkspaceRole $role): User
 function validPropertyPayload(array $overrides = []): array
 {
     return [
-        'name' => 'Lekki Garden Villa',
+        'name' => 'Maple Garden Villa',
         'property_type' => 'villa',
         'status' => 'active',
         'area_unit' => 'sqm',
-        'city' => 'Lagos',
-        'country' => 'Nigeria',
+        'city' => 'Austin',
+        'country' => 'United States',
         'bedrooms' => 4,
         'price' => 250000000,
-        'currency' => 'ngn',
+        'currency' => 'gbp',
         ...$overrides,
     ];
 }
@@ -54,14 +54,14 @@ test('the index lists only properties in the current workspace', function () {
 });
 
 test('the index can be searched and filtered', function () {
-    Property::factory()->inWorkspace($this->workspace)->create(['name' => 'Ikoyi Loft', 'status' => PropertyStatus::Active]);
-    Property::factory()->inWorkspace($this->workspace)->create(['name' => 'Abuja Office', 'status' => PropertyStatus::Draft]);
+    Property::factory()->inWorkspace($this->workspace)->create(['name' => 'Soho Loft', 'status' => PropertyStatus::Active]);
+    Property::factory()->inWorkspace($this->workspace)->create(['name' => 'Dallas Office', 'status' => PropertyStatus::Draft]);
 
     $this->actingAs($this->owner)
-        ->get(route('properties.index', ['search' => 'ikoyi', 'status' => 'active']))
+        ->get(route('properties.index', ['search' => 'soho', 'status' => 'active']))
         ->assertInertia(fn (Assert $page) => $page
             ->has('properties.data', 1)
-            ->where('properties.data.0.name', 'Ikoyi Loft'));
+            ->where('properties.data.0.name', 'Soho Loft'));
 });
 
 test('an editor can create a property in their current workspace', function () {
@@ -75,8 +75,8 @@ test('an editor can create a property in their current workspace', function () {
     expect($property)
         ->workspace_id->toBe($this->workspace->id)
         ->created_by->toBe($editor->id)
-        ->slug->toBe('lekki-garden-villa')
-        ->currency->toBe('NGN');
+        ->slug->toBe('maple-garden-villa')
+        ->currency->toBe('GBP');
 });
 
 test('slugs stay unique within a workspace', function () {
@@ -84,7 +84,7 @@ test('slugs stay unique within a workspace', function () {
     $this->post(route('properties.store'), validPropertyPayload());
     $this->post(route('properties.store'), validPropertyPayload());
 
-    expect(Property::pluck('slug')->all())->toBe(['lekki-garden-villa', 'lekki-garden-villa-2']);
+    expect(Property::pluck('slug')->all())->toBe(['maple-garden-villa', 'maple-garden-villa-2']);
 });
 
 test('creating a property validates its input', function () {

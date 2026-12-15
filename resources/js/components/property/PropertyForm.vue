@@ -256,7 +256,7 @@ function submit(): void {
                         id="currency"
                         v-model="form.currency"
                         maxlength="3"
-                        placeholder="NGN"
+                        placeholder="USD"
                         class="uppercase"
                     />
                     <InputError :message="form.errors.currency" />

@@ -15,7 +15,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     $this->owner = User::factory()->withWorkspace()->create(['name' => 'Olu Owner']);
     $this->workspace = $this->owner->currentWorkspace;
-    $this->property = Property::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Lekki Villa']);
+    $this->property = Property::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Maple Villa']);
 });
 
 function teammate(WorkspaceRole $role, string $name = 'Ed Editor'): User
@@ -92,7 +92,7 @@ test('notes cannot be attached to another workspace\'s content', function () {
 test('owners and admins see a filterable activity feed; editors do not', function () {
     $editor = teammate(WorkspaceRole::Editor);
     $logger = app(ActivityLogger::class);
-    $logger->log($this->workspace->id, $editor, 'property.created', 'Created property Lekki Villa');
+    $logger->log($this->workspace->id, $editor, 'property.created', 'Created property Maple Villa');
     $logger->log($this->workspace->id, $this->owner, 'team.invited', 'Invited ada@example.com as Viewer');
 
     $this->actingAs($this->owner)

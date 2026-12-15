@@ -18,6 +18,7 @@ use App\Services\Agency\ProposalPdf;
 use App\Services\Agency\ProposalTracker;
 use App\Services\Agency\ProposalWriter;
 use App\Services\Credits\CreditService;
+use App\Support\MailFailure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -281,7 +282,7 @@ class ProposalController extends Controller
             } catch (Throwable $exception) {
                 report($exception);
 
-                throw ValidationException::withMessages(['via' => __('The email could not be sent. Please check the address and try again.')]);
+                throw ValidationException::withMessages(['via' => MailFailure::message($exception)]);
             }
         }
 

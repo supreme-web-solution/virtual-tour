@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { formatCredits } from '@/lib/credits';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
-import {
-    AlertTriangle,
-    ArrowLeft,
-    Link2,
-    Loader2,
-    Sparkles,
-} from '@lucide/vue';
+import { AlertTriangle, ArrowLeft, Link2, Sparkles } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import GenerationList from '@/components/ai/GenerationList.vue';
 import GenerationStatusBadge from '@/components/ai/GenerationStatusBadge.vue';
@@ -19,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import WorkingState from '@/components/WorkingState.vue';
 import { useGenerationStatus } from '@/composables/useGenerationStatus';
 import aiStudio from '@/routes/ai-studio';
 import plans from '@/routes/ai-studio/plans';
@@ -151,17 +146,18 @@ function submit(): void {
             <GenerationStatusBadge :status="plan.status" />
         </div>
 
-        <div
+        <WorkingState
             v-if="plan.is_active"
-            class="flex flex-col items-center gap-3 rounded-lg border bg-card p-10 text-center shadow-sm"
-        >
-            <Loader2 class="size-8 animate-spin text-muted-foreground" />
-            <p class="text-sm font-medium">Drafting your scene plan…</p>
-            <p class="max-w-md text-sm text-muted-foreground">
-                AI is working out which scenes to include and writing a panorama
-                prompt for each. This usually takes under a minute.
-            </p>
-        </div>
+            :icon="Sparkles"
+            title="Drafting your scene plan"
+            :steps="[
+                'Reading your description…',
+                'Choosing which scenes to include…',
+                'Writing a panorama prompt for each scene…',
+                'Almost there…',
+            ]"
+            hint="This usually takes under a minute. The plan appears here by itself."
+        />
 
         <div
             v-else-if="plan.status === 'failed'"

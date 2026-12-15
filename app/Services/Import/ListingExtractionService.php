@@ -80,7 +80,7 @@ class ListingExtractionService
         Rules:
         - Only report what the page states. Never guess or invent values; use null when a fact is not stated.
         - property_type must be one of the allowed values; use "residential" for homes that fit nothing more specific, "other" otherwise.
-        - price is a plain number without separators or currency symbols; currency is the ISO 4217 code (for example NGN, USD, GBP, EUR).
+        - price is a plain number without separators or currency symbols; currency is the ISO 4217 code (for example USD, GBP, EUR, CAD).
         - area is the internal floor area as a number, with area_unit "sqm" or "sqft".
         - description is a neutral summary of the listing in at most 800 characters, in the page's language, without contact details.
         - Ignore navigation, adverts, cookie notices and other listings shown on the page.

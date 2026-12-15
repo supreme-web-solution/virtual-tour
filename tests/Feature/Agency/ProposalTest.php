@@ -16,6 +16,7 @@ use App\Models\ServicePackage;
 use App\Models\User;
 use App\Notifications\ProposalAnsweredNotification;
 use App\Services\Credits\CreditService;
+use App\Support\MailFailure;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -24,7 +25,7 @@ use Tests\Fakes\FakeStructuredOutputProvider;
 beforeEach(function () {
     $this->owner = User::factory()->withWorkspace()->create();
     $this->workspace = $this->owner->currentWorkspace;
-    $this->workspace->forceFill(['name' => 'Elite Tours', 'agency_profile' => ['currency' => 'NGN']])->save();
+    $this->workspace->forceFill(['name' => 'Elite Tours', 'agency_profile' => ['currency' => 'GBP']])->save();
     $this->prospect = Prospect::factory()->create([
         'workspace_id' => $this->workspace->id,
         'name' => 'Grand Hotel',
@@ -245,3 +246,11 @@ test('the agency and the business can download the proposal as a PDF', function 
     $this->get(route('proposals.public.pdf', $draft->token))->assertNotFound();
     $this->actingAs($this->owner)->get(route('proposals.pdf', Proposal::factory()->create()))->assertNotFound();
 });
+
+test('a mail setup problem is not blamed on the address', function (string $reason, string $expected) {
+    expect(MailFailure::message(new RuntimeException($reason)))->toContain($expected);
+})->with([
+    ['The example.com domain is not verified.', 'not set up correctly'],
+    ['API key is invalid', 'not set up correctly'],
+    ['Invalid recipient address', 'check the address'],
+]);

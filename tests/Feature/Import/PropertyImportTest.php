@@ -28,19 +28,19 @@ beforeEach(function () {
     $this->storage = new FakeMediaStorage;
     $this->app->instance(MediaStorage::class, $this->storage);
     $this->ai = new FakeStructuredOutputProvider([
-        'name' => 'Lekki Garden Villa',
+        'name' => 'Maple Garden Villa',
         'property_type' => 'villa',
         'description' => 'Four-bedroom villa with a pool.',
         'address' => null,
-        'city' => 'Lagos',
-        'region' => 'Lagos State',
-        'country' => 'Nigeria',
+        'city' => 'Austin',
+        'region' => 'Texas',
+        'country' => 'United States',
         'bedrooms' => 4,
         'bathrooms' => 4.5,
         'area' => 450,
         'area_unit' => 'sqm',
         'price' => 250000000,
-        'currency' => 'NGN',
+        'currency' => 'GBP',
     ]);
     $this->app->instance(StructuredOutputProvider::class, $this->ai);
 
@@ -67,13 +67,13 @@ function listingHtml(): string
 {
     return <<<'HTML'
     <html><head>
-        <title>Lekki Garden Villa | Example Homes</title>
+        <title>Maple Garden Villa | Example Homes</title>
         <meta property="og:image" content="https://cdn.listings.test/photos/front.jpg">
-        <script type="application/ld+json">{"@type":"SingleFamilyResidence","name":"Lekki Garden Villa","numberOfBedrooms":4,
-            "address":{"addressLocality":"Lagos","addressCountry":"NG"},"image":["/photos/living.jpg"]}</script>
+        <script type="application/ld+json">{"@type":"SingleFamilyResidence","name":"Maple Garden Villa","numberOfBedrooms":4,
+            "address":{"addressLocality":"Austin","addressCountry":"US"},"image":["/photos/living.jpg"]}</script>
     </head><body>
         <header><img src="/assets/logo.png"></header>
-        <main><h1>Lekki Garden Villa</h1><p>Four bedrooms, a pool and a garden in Lekki Phase 1. Price NGN 250,000,000.</p>
+        <main><h1>Maple Garden Villa</h1><p>Four bedrooms, a pool and a garden in the Maple district. Price USD 250,000,000.</p>
             <img src="/photos/kitchen.jpg" alt="Kitchen">
             <img data-src="/photos/pool.webp" alt="Pool">
             <img src="/icons/bed.svg">
@@ -87,7 +87,7 @@ function fakeListingSite(array $overrides = []): void
     Http::fake([
         'https://listings.test/robots.txt' => fn () => Http::response("User-agent: *\nDisallow: /private/", 200, ['Content-Type' => 'text/plain']),
         'https://cdn.listings.test/robots.txt' => fn () => Http::response('', 404),
-        'https://listings.test/homes/lekki' => fn () => Http::response(listingHtml(), 200, ['Content-Type' => 'text/html; charset=utf-8']),
+        'https://listings.test/homes/maple' => fn () => Http::response(listingHtml(), 200, ['Content-Type' => 'text/html; charset=utf-8']),
         'https://listings.test/photos/*' => fn () => Http::response(jpegBytes(), 200, ['Content-Type' => 'image/jpeg']),
         'https://cdn.listings.test/photos/*' => fn () => Http::response(jpegBytes(300, 200), 200, ['Content-Type' => 'image/jpeg']),
         ...$overrides,
@@ -152,11 +152,11 @@ test('robots.txt rules are respected, most specific rule first', function () {
 });
 
 test('the parser finds listing facts and photos but skips icons and logos', function () {
-    $page = app(ListingParser::class)->parse(listingHtml(), 'https://listings.test/homes/lekki');
+    $page = app(ListingParser::class)->parse(listingHtml(), 'https://listings.test/homes/maple');
 
-    expect($page['title'])->toBe('Lekki Garden Villa')
+    expect($page['title'])->toBe('Maple Garden Villa')
         ->and($page['structured']['bedrooms'])->toBe(4)
-        ->and($page['structured']['city'])->toBe('Lagos')
+        ->and($page['structured']['city'])->toBe('Austin')
         ->and(array_column($page['images'], 'url'))->toBe([
             'https://cdn.listings.test/photos/front.jpg',
             'https://listings.test/photos/living.jpg',
@@ -171,13 +171,13 @@ test('importing a listing reads the page with AI, then creates the property and 
     fakeListingSite();
 
     $this->actingAs($this->owner)
-        ->postJson(route('imports.store'), ['url' => 'https://listings.test/homes/lekki'])
+        ->postJson(route('imports.store'), ['url' => 'https://listings.test/homes/maple'])
         ->assertCreated()
         ->assertJsonPath('import.status', 'ready');
 
     $import = PropertyImport::sole();
     expect($import->status)->toBe('ready')
-        ->and($import->details['name'])->toBe('Lekki Garden Villa')
+        ->and($import->details['name'])->toBe('Maple Garden Villa')
         ->and($import->details['bedrooms'])->toBe(4)
         ->and($import->details['price'])->toEqual(250000000)
         ->and($import->images)->toHaveCount(4)
@@ -190,7 +190,7 @@ test('importing a listing reads the page with AI, then creates the property and 
 
     $this->post(route('imports.complete', $import), [
         'target' => 'new',
-        'details' => [...$import->details, 'name' => 'Lekki Villa (edited)'],
+        'details' => [...$import->details, 'name' => 'Maple Villa (edited)'],
         'image_urls' => ['https://listings.test/photos/kitchen.jpg', 'https://listings.test/photos/living.jpg', 'https://cdn.listings.test/photos/front.jpg'],
         'rights_confirmed' => true,
     ])->assertOk()->assertJsonPath('import.status', 'completed');
@@ -199,15 +199,15 @@ test('importing a listing reads the page with AI, then creates the property and 
     $property = Property::sole();
     $assets = MediaAsset::where('property_id', $property->id)->get();
 
-    expect($property->name)->toBe('Lekki Villa (edited)')
-        ->and($property->metadata['source']['url'])->toBe('https://listings.test/homes/lekki')
+    expect($property->name)->toBe('Maple Villa (edited)')
+        ->and($property->metadata['source']['url'])->toBe('https://listings.test/homes/maple')
         ->and($import->status)->toBe('completed')
         ->and($import->imported_count)->toBe(2)
         ->and($import->failed_count)->toBe(1)
         ->and($import->error)->toContain('too small')
         ->and($assets)->toHaveCount(2)
         ->and($assets->first()->source_type)->toBe(AssetSource::Imported)
-        ->and($assets->first()->metadata['import']['page'])->toBe('https://listings.test/homes/lekki')
+        ->and($assets->first()->metadata['import']['page'])->toBe('https://listings.test/homes/maple')
         ->and($property->cover_asset_id)->not->toBeNull();
 });
 
@@ -235,7 +235,7 @@ test('photos are only copied after the user confirms they may use them', functio
 test('sites that refuse automated access fail the import and return the credit', function (array $site, string $message) {
     fakeListingSite($site);
 
-    $this->actingAs($this->owner)->post(route('imports.store'), ['url' => 'https://listings.test/homes/lekki']);
+    $this->actingAs($this->owner)->post(route('imports.store'), ['url' => 'https://listings.test/homes/maple']);
 
     $import = PropertyImport::sole();
     expect($import->status)->toBe('failed')
@@ -243,19 +243,19 @@ test('sites that refuse automated access fail the import and return the credit',
         ->and($this->credits->available($this->workspace->id))->toBe(10);
 })->with([
     'robots.txt' => [['https://listings.test/robots.txt' => fn () => Http::response("User-agent: *\nDisallow: /homes/", 200, ['Content-Type' => 'text/plain'])], 'robots.txt'],
-    'forbidden' => [['https://listings.test/homes/lekki' => fn () => Http::response('Forbidden', 403, ['Content-Type' => 'text/html'])], 'does not allow automated access'],
-    'bot check' => [['https://listings.test/homes/lekki' => fn () => Http::response('<html><body><div class="g-recaptcha"></div></body></html>', 200, ['Content-Type' => 'text/html'])], 'bot check'],
+    'forbidden' => [['https://listings.test/homes/maple' => fn () => Http::response('Forbidden', 403, ['Content-Type' => 'text/html'])], 'does not allow automated access'],
+    'bot check' => [['https://listings.test/homes/maple' => fn () => Http::response('<html><body><div class="g-recaptcha"></div></body></html>', 200, ['Content-Type' => 'text/html'])], 'bot check'],
 ]);
 
 test('an AI failure still imports the page metadata and releases the credit', function () {
     $this->app->instance(StructuredOutputProvider::class, new FakeStructuredOutputProvider(new ProviderException('Model overloaded')));
     fakeListingSite();
 
-    $this->actingAs($this->owner)->post(route('imports.store'), ['url' => 'https://listings.test/homes/lekki']);
+    $this->actingAs($this->owner)->post(route('imports.store'), ['url' => 'https://listings.test/homes/maple']);
 
     $import = PropertyImport::sole();
     expect($import->status)->toBe('ready')
-        ->and($import->details['name'])->toBe('Lekki Garden Villa')
+        ->and($import->details['name'])->toBe('Maple Garden Villa')
         ->and($import->details['bedrooms'])->toBe(4)
         ->and($this->credits->available($this->workspace->id))->toBe(10);
 });
@@ -275,7 +275,7 @@ test('viewers cannot import, and imports stay inside their workspace', function 
     $this->workspace->addMember($viewer, WorkspaceRole::Viewer);
     $viewer->switchWorkspace($this->workspace);
 
-    $this->actingAs($viewer)->post(route('imports.store'), ['url' => 'https://listings.test/homes/lekki'])->assertForbidden();
+    $this->actingAs($viewer)->post(route('imports.store'), ['url' => 'https://listings.test/homes/maple'])->assertForbidden();
     $this->actingAs($viewer)->post(route('imports.complete', $import), ['target' => 'new', 'details' => $import->details, 'image_urls' => []])->assertForbidden();
 
     $outsider = User::factory()->withWorkspace()->create();

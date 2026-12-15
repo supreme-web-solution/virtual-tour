@@ -8,6 +8,7 @@ use App\Models\Prospect;
 use App\Models\ProspectSearch;
 use App\Models\User;
 use App\Services\Agency\Discovery\BusinessQuery;
+use App\Services\Agency\Discovery\ContactEmail;
 use App\Services\Agency\Discovery\FinderResult;
 use App\Services\Agency\Discovery\FoundBusiness;
 use App\Services\Agency\Discovery\MindcaseFinder;
@@ -23,7 +24,7 @@ use Tests\Fakes\FakeBusinessFinder;
 beforeEach(function () {
     $this->owner = User::factory()->withWorkspace()->create();
     $this->workspace = $this->owner->currentWorkspace;
-    $this->workspace->forceFill(['agency_profile' => ['markets' => ['hotels'], 'city' => 'Lagos', 'country' => 'Nigeria']])->save();
+    $this->workspace->forceFill(['agency_profile' => ['markets' => ['hotels'], 'city' => 'Austin', 'country' => 'United States']])->save();
 });
 
 function business(string $id, array $overrides = []): FoundBusiness
@@ -31,10 +32,10 @@ function business(string $id, array $overrides = []): FoundBusiness
     return new FoundBusiness(...[
         'placeId' => $id,
         'name' => "Hotel {$id}",
-        'address' => '1 Marina, Lagos, Nigeria',
-        'city' => 'Lagos',
-        'country' => 'Nigeria',
-        'phone' => "+234 1 000 {$id}",
+        'address' => '1 Main St, Austin, United States',
+        'city' => 'Austin',
+        'country' => 'United States',
+        'phone' => "+1 512 1 000 {$id}",
         'email' => "frontdesk@{$id}.test",
         'website' => "https://{$id}.test",
         'mapsUrl' => "https://maps.google.com/?cid={$id}",
@@ -58,7 +59,7 @@ function finder(array $responses, bool $configured = true): FakeBusinessFinder
 
 function searchFor(array $overrides = []): array
 {
-    return ['category' => 'hotels', 'location' => 'Lekki, Lagos', 'website' => 'any', 'max_results' => 20, ...$overrides];
+    return ['category' => 'hotels', 'location' => 'Downtown, Austin', 'website' => 'any', 'max_results' => 20, ...$overrides];
 }
 
 test('a search that finishes straight away keeps the results that pass the filters', function () {
@@ -76,13 +77,17 @@ test('a search that finishes straight away keeps the results that pass the filte
     expect($search->status)->toBe(ProspectSearch::COMPLETED)
         ->and(array_column($search->results, 'place_id'))->toBe(['a', 'b'])
         ->and($search->results_count)->toBe(2)
-        ->and($finder->queries[0])->toEqual(new BusinessQuery('hotels', 'Lekki, Lagos', 50, 'any', 4.0));
+        ->and($finder->queries[0])->toEqual(new BusinessQuery('hotels', 'Downtown, Austin', 50, 'any', 4.0));
 
     $this->actingAs($this->owner)->get(route('discover.index'))
         ->assertInertia(fn (Assert $page) => $page->component('discover/Index')
             ->where('selected.status', 'completed')
             ->has('selected.results', 2)
-            ->where('defaults.location', 'Lagos, Nigeria')
+            // What "search again" starts from.
+            ->where('selected.criteria.location', 'Downtown, Austin')
+            ->where('selected.criteria.max_results', 50)
+            ->where('selected.criteria.min_reviews', 10)
+            ->where('defaults.location', 'Austin, United States')
             ->where('available', true));
 });
 
@@ -171,7 +176,7 @@ test('chosen results become prospects once, skipping businesses already listed',
         business('c')->toArray(),
         business('d')->toArray(),
     ])->create(['workspace_id' => $this->workspace->id, 'category' => 'hotels']);
-    Prospect::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Hotel c', 'phone' => '+234 1 000 c']);
+    Prospect::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Hotel c', 'phone' => '+1 512 1 000 c']);
 
     $this->actingAs($this->owner)->post(route('discover.add', $search), ['place_ids' => ['a', 'b', 'c']])->assertRedirect();
     $this->actingAs($this->owner)->post(route('discover.add', $search), ['place_ids' => ['a']]);
@@ -212,14 +217,14 @@ test('the Mindcase finder starts a places run and maps the rows', function () {
             'data' => [
                 [
                     'placeId' => 'place-1',
-                    'businessName' => 'Eko Hotel',
+                    'businessName' => 'Lakeside Hotel',
                     'category' => 'Hotel',
-                    'address' => 'Plot 1415 Adetokunbo Ademola St, Lagos',
-                    'city' => 'Lagos',
-                    'country' => 'Nigeria',
-                    'phone' => '+234 1 277 2700',
-                    'emails' => '["not-an-email", "info@ekohotels.test"]',
-                    'website' => 'https://ekohotels.test',
+                    'address' => 'Plot 1415 Congress Ave, Austin',
+                    'city' => 'Austin',
+                    'country' => 'United States',
+                    'phone' => '+1 512 1 277 2700',
+                    'emails' => '["not-an-email", "info@lakesidehotel.test"]',
+                    'website' => 'https://lakesidehotel.test',
                     'placeUrl' => 'https://maps.google.com/?cid=1',
                     'rating' => '4.43',
                     'reviews' => 12000,
@@ -231,18 +236,18 @@ test('the Mindcase finder starts a places run and maps the rows', function () {
     ]);
 
     $finder = new MindcaseFinder('test-key', 'https://api.mindcase.test/v1');
-    $result = $finder->start(new BusinessQuery('hotels', 'Lagos', 50, 'without', 4.5));
+    $result = $finder->start(new BusinessQuery('hotels', 'Austin', 50, 'without', 4.5));
 
     expect($result->status)->toBe(FinderResult::COMPLETED)
         ->and($result->businesses)->toHaveCount(1)
         ->and($result->businesses[0]->toArray())->toMatchArray([
-            'place_id' => 'place-1', 'name' => 'Eko Hotel', 'city' => 'Lagos', 'email' => 'info@ekohotels.test',
+            'place_id' => 'place-1', 'name' => 'Lakeside Hotel', 'city' => 'Austin', 'email' => 'info@lakesidehotel.test',
             'rating' => 4.4, 'reviews_count' => 12000, 'type' => 'Hotel', 'maps_url' => 'https://maps.google.com/?cid=1',
         ]);
 
     Http::assertSent(fn (HttpRequest $request): bool => $request->hasHeader('Authorization', 'Bearer test-key')
         && str_contains($request->url(), 'wait=true')
-        && $request['params'] === ['keywords' => 'hotels', 'location' => 'Lagos', 'maxResults' => 50, 'websiteFilter' => 'withoutWebsite', 'minimumRating' => 'fourAndHalf']);
+        && $request['params'] === ['keywords' => 'hotels', 'location' => 'Austin', 'maxResults' => 50, 'websiteFilter' => 'withoutWebsite', 'minimumRating' => 'fourAndHalf']);
 });
 
 test('the Mindcase finder reports running jobs and safe failure messages', function () {
@@ -266,3 +271,57 @@ test('the Mindcase finder reports running jobs and safe failure messages', funct
         ->and($noBalance->error)->toBe('Business search is unavailable right now. Please try again later.')
         ->and($noBalance->detail)->toContain('rejected_balance');
 });
+
+test('several kinds of business are searched one after another and merged', function () {
+    $finder = finder([
+        FakeBusinessFinder::completed([business('a'), business('b')]),
+        FakeBusinessFinder::completed([business('b'), business('c')]),
+    ]);
+
+    $this->actingAs($this->owner)->post(route('discover.store'), searchFor(['terms' => [
+        ['keyword' => 'hotels', 'category' => 'hotels'],
+        ['keyword' => 'wedding venues', 'category' => 'restaurants'],
+    ]]))->assertSessionHasNoErrors();
+
+    $search = ProspectSearch::sole();
+    // The queued job comes back for the next kind.
+    app(ProspectDiscovery::class)->run($search);
+    $search->refresh();
+
+    // "How many" is shared, and one search is charged.
+    expect(array_column($finder->queries, 'keyword'))->toBe(['hotels', 'wedding venues'])
+        ->and(array_column($finder->queries, 'maxResults'))->toBe([10, 10])
+        ->and($search->status)->toBe(ProspectSearch::COMPLETED)
+        ->and(array_column($search->results, 'place_id'))->toBe(['a', 'b', 'c'])
+        ->and(app(ProspectDiscovery::class)->keyword($search))->toBe('hotels, wedding venues');
+
+    $this->post(route('discover.add', $search), ['place_ids' => ['a', 'c']]);
+
+    expect(Prospect::orderBy('source_ref')->pluck('category')->all())->toBe(['hotels', 'restaurants']);
+});
+
+test('a search that breaks part way keeps what it already found', function () {
+    finder([
+        FakeBusinessFinder::completed([business('a')]),
+        new FinderResult(FinderResult::FAILED, error: 'No luck'),
+    ]);
+
+    $this->actingAs($this->owner)->post(route('discover.store'), searchFor(['terms' => [
+        ['keyword' => 'hotels', 'category' => 'hotels'],
+        ['keyword' => 'gyms', 'category' => 'other'],
+    ]]));
+    app(ProspectDiscovery::class)->run(ProspectSearch::sole());
+
+    expect(ProspectSearch::sole()->status)->toBe(ProspectSearch::COMPLETED)
+        ->and(ProspectSearch::sole()->results)->toHaveCount(1);
+});
+
+test('machine-made and placeholder addresses are not treated as contacts', function (string $email, bool $real) {
+    expect(ContactEmail::isReal($email))->toBe($real);
+})->with([
+    ['info@lakesidehotel.com', true],
+    ['18d2f96d279149989b95faf0a4b41882@sentry-next.wixpress.com', false],
+    ['88170cb0c9d64f94b5821ca7fd2d55a4@o42.ingest.sentry.io', false],
+    ['you@example.com', false],
+    ['logo@2x.png', false],
+]);

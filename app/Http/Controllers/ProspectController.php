@@ -211,7 +211,9 @@ class ProspectController extends Controller
         };
 
         $this->activity->log($workspace->id, $user, "prospect.bulk_{$action}", "Updated {$count} prospects ({$action})");
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('{1} :count prospect updated.|[2,*] :count prospects updated.', $count, ['count' => $count])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $action === 'delete'
+            ? trans_choice('{1} :count prospect deleted.|[2,*] :count prospects deleted.', $count, ['count' => $count])
+            : trans_choice('{1} :count prospect updated.|[2,*] :count prospects updated.', $count, ['count' => $count])]);
 
         return back();
     }

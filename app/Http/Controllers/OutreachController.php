@@ -14,6 +14,7 @@ use App\Models\ServicePackage;
 use App\Models\Workspace;
 use App\Services\Agency\CrmTimeline;
 use App\Services\Agency\SalesMessageWriter;
+use App\Support\MailFailure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -100,7 +101,7 @@ class OutreachController extends Controller
         } catch (Throwable $exception) {
             report($exception);
 
-            throw ValidationException::withMessages(['body' => __('The email could not be sent. Please check the address and try again.')]);
+            throw ValidationException::withMessages(['body' => MailFailure::message($exception)]);
         }
 
         $this->timeline->record($prospect, ActivityType::Email, $user, [

@@ -87,6 +87,7 @@ class Invoice extends Model
             'due_on' => $this->due_on->toDateString(),
             'sent_at' => $this->sent_at?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
+            'paid_method' => $this->paid_method,
             'description' => $this->items[0]['description'] ?? '',
             'url' => $this->publicUrl(),
         ];

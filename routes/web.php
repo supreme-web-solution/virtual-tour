@@ -19,9 +19,11 @@ use App\Http\Controllers\DiscoveryController;
 use App\Http\Controllers\GoogleConnectionController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\MediaAssetController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OutreachController;
+use App\Http\Controllers\PaymentAccountController;
 use App\Http\Controllers\PhotoEnhanceController;
 use App\Http\Controllers\PipelineController;
 use App\Http\Controllers\PortalController;
@@ -120,6 +122,9 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::post('invoices', [InvoiceController::class, 'store'])->middleware('throttle:30,1')->name('invoices.store');
     Route::put('invoices/settings', [InvoiceController::class, 'settings'])->name('invoices.settings');
+    Route::put('invoices/payment-accounts/{provider}', [PaymentAccountController::class, 'store'])->middleware('throttle:10,1')->name('payment-accounts.store');
+    Route::patch('invoices/payment-accounts/{provider}', [PaymentAccountController::class, 'update'])->name('payment-accounts.update');
+    Route::delete('invoices/payment-accounts/{provider}', [PaymentAccountController::class, 'destroy'])->name('payment-accounts.destroy');
     Route::post('invoices/{invoice}/send', [InvoiceController::class, 'send'])->middleware('throttle:20,1')->name('invoices.send');
     Route::post('invoices/{invoice}/paid', [InvoiceController::class, 'paid'])->name('invoices.paid');
     Route::post('invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');
@@ -315,7 +320,12 @@ Route::post('proposal/{token}/decline', [PublicProposalController::class, 'decli
 Route::prefix('invoice/{token}')->where(['token' => '[A-Za-z0-9]{40}'])->middleware('throttle:60,1')->name('invoices.')->group(function () {
     Route::get('/', [PublicInvoiceController::class, 'show'])->name('public');
     Route::get('pdf', [PublicInvoiceController::class, 'pdf'])->name('public.pdf');
+    Route::post('pay/{provider}', [InvoicePaymentController::class, 'store'])->middleware('throttle:10,1,invoice-pay')->name('public.pay');
+    Route::get('return/{reference}', [InvoicePaymentController::class, 'complete'])->name('public.return');
 });
+
+// A provider saying "something happened": we then ask it what.
+Route::post('webhooks/payments/{key}', [InvoicePaymentController::class, 'webhook'])->middleware('throttle:120,1')->name('webhooks.payments');
 
 Route::prefix('portal/{token}')->where(['token' => '[A-Za-z0-9]{40}'])->middleware('throttle:60,1')->name('portal.')->group(function () {
     Route::get('/', [PortalController::class, 'show'])->name('show');

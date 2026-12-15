@@ -44,7 +44,7 @@ beforeEach(function () {
     $this->musicProvider = new FakeMusicProvider;
     $this->renderer = new FakeVideoRenderer;
     $this->ai = new FakeStructuredOutputProvider([
-        'video_title' => 'Lekki Villa',
+        'video_title' => 'Maple Villa',
         'creative_direction' => 'Bright and calm.',
         'music_prompt' => 'Soft piano',
         'shots' => [
@@ -88,7 +88,7 @@ function draftVideo(array $attributes = []): VideoProject
 function videoPayload(array $sourceIds, array $overrides = []): array
 {
     return [
-        'title' => 'Lekki Villa teaser',
+        'title' => 'Maple Villa teaser',
         'style' => 'property_walkthrough',
         'aspect_ratio' => '16:9',
         'duration' => 10,

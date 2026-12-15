@@ -147,6 +147,57 @@
     }
 }
 
+/*
+ * Slim, rounded scrollbars without the arrow buttons. Browsers that cannot style
+ * them part by part (Firefox) get the thin standard one; setting both would
+ * switch the detailed styling off.
+ */
+@layer base {
+    @supports selector(::-webkit-scrollbar) {
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track,
+        ::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            border: 3px solid transparent;
+            border-radius: 999px;
+            background: color-mix(in oklab, var(--foreground) 18%, transparent)
+                content-box;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            border-width: 2px;
+            background-color: color-mix(
+                in oklab,
+                var(--foreground) 35%,
+                transparent
+            );
+        }
+
+        ::-webkit-scrollbar-button {
+            display: none;
+        }
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(
+                    in oklab,
+                    var(--foreground) 22%,
+                    transparent
+                )
+                transparent;
+        }
+    }
+}
+
 /* Sidebar icons redraw themselves on hover (see NavIcon.vue). */
 .nav-icon :is(path, circle, line, rect, polyline, polygon, ellipse) {
     stroke-dasharray: 1 2;

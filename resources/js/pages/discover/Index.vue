@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePoll } from '@inertiajs/vue3';
+import { Head, Link, router, usePoll } from '@inertiajs/vue3';
 import {
     AlertCircle,
+    ArrowRight,
     Check,
     Globe,
     Loader2,
@@ -9,55 +10,30 @@ import {
     Phone,
     Plus,
     Radar as HeaderIcon,
+    RotateCw,
     Search,
+    SearchX,
     Star,
 } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
-import InputError from '@/components/InputError.vue';
-import NativeSelect from '@/components/NativeSelect.vue';
+import { BUSINESS_TYPES } from '@/components/discover/businessTypes';
+import ProspectingSteps from '@/components/crm/ProspectingSteps.vue';
+import SearchDialog from '@/components/discover/SearchDialog.vue';
+import type {
+    SearchCriteria,
+    SearchResult,
+    SearchStatus,
+    SearchSummary,
+    SelectedSearch,
+} from '@/components/discover/types';
+import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
+import WorkingState from '@/components/WorkingState.vue';
 import { timeAgo } from '@/lib/format';
 import discoverRoutes from '@/routes/discover';
 import prospectRoutes from '@/routes/prospects';
 import type { Option } from '@/types';
-
-type Status = 'queued' | 'running' | 'completed' | 'failed';
-
-type Result = {
-    place_id: string;
-    name: string;
-    address: string | null;
-    city: string | null;
-    country: string | null;
-    phone: string | null;
-    email: string | null;
-    website: string | null;
-    maps_url: string | null;
-    rating: number | null;
-    reviews_count: number | null;
-    type: string | null;
-};
-
-type SearchSummary = {
-    id: string;
-    label: string;
-    status: Status;
-    results_count: number;
-    added_count: number;
-    user: string | null;
-    created_at: string;
-};
-
-type SelectedSearch = {
-    id: string;
-    label: string;
-    status: Status;
-    error: string | null;
-    results: Result[];
-    existing: string[];
-    completed_at: string | null;
-};
 
 const props = defineProps<{
     searches: SearchSummary[];
@@ -75,44 +51,38 @@ const remaining = computed(() =>
         : Math.max(0, props.allowance.limit - props.allowance.used),
 );
 
-// Search form
-const form = useForm({
-    category: props.defaults.category,
-    keyword: '',
+// Search dialog
+const blank = (): SearchCriteria => ({
+    terms: BUSINESS_TYPES.filter(
+        (type) => type.market === props.defaults.category,
+    )
+        .slice(0, 1)
+        .map((type) => type.query),
     location: props.defaults.location,
-    min_rating: '',
-    min_reviews: '' as string | number,
+    max_results: 20,
+    min_rating: null,
+    min_reviews: null,
     website: 'any',
-    max_results: '20',
 });
+const searching = ref(false);
+const initial = ref<SearchCriteria>(blank());
 
-const sizeOptions: Option[] = [
-    { value: '20', label: '20 businesses' },
-    { value: '50', label: '50 businesses' },
-    { value: '100', label: '100 businesses' },
-];
-
-const ratingOptions: Option[] = [
-    { value: '3', label: '3.0 and up' },
-    { value: '3.5', label: '3.5 and up' },
-    { value: '4', label: '4.0 and up' },
-    { value: '4.5', label: '4.5 and up' },
-];
-
-const websiteOptions: Option[] = [
-    { value: 'any', label: 'With or without' },
-    { value: 'with', label: 'Has a website' },
-    { value: 'without', label: 'No website' },
-];
-
-function search(): void {
-    form.transform((data) => ({
-        ...data,
-        category: data.keyword.trim() ? null : data.category,
-        min_rating: data.min_rating || null,
-        min_reviews: data.min_reviews === '' ? null : data.min_reviews,
-    })).post(discoverRoutes.store.url(), { preserveScroll: true });
+function newSearch(criteria: Partial<SearchCriteria> = {}): void {
+    initial.value = { ...blank(), ...criteria };
+    searching.value = true;
 }
+
+const recentLocations = computed(() =>
+    [...new Set(props.searches.map((item) => item.where))].slice(0, 4),
+);
+
+const quickStarts = [
+    { label: 'Hotels', keyword: 'hotels' },
+    { label: 'Real estate agencies', keyword: 'real estate agencies' },
+    { label: 'Wedding venues', keyword: 'wedding venues' },
+    { label: 'Gyms', keyword: 'gyms' },
+    { label: 'Car dealerships', keyword: 'car dealerships' },
+];
 
 // Keep checking while a search is running.
 const pending = computed(() =>
@@ -139,15 +109,54 @@ function open(id: string): void {
 // Results
 const chosen = ref<string[]>([]);
 const existing = computed(() => new Set(props.selected?.existing ?? []));
-const fresh = computed(() =>
-    (props.selected?.results ?? []).filter(
-        (result) => !existing.value.has(result.place_id),
+
+const filters: {
+    value: string;
+    label: string;
+    matches: (result: SearchResult) => boolean;
+}[] = [
+    { value: 'all', label: 'All', matches: () => true },
+    {
+        value: 'new',
+        label: 'Not added yet',
+        matches: (result) => !existing.value.has(result.place_id),
+    },
+    {
+        value: 'no_website',
+        label: 'No website',
+        matches: (result) => !result.website,
+    },
+    {
+        value: 'email',
+        label: 'Has email',
+        matches: (result) => Boolean(result.email),
+    },
+];
+const filter = ref('all');
+const counts = computed(() =>
+    Object.fromEntries(
+        filters.map((item) => [
+            item.value,
+            (props.selected?.results ?? []).filter(item.matches).length,
+        ]),
     ),
+);
+const visible = computed(() =>
+    (props.selected?.results ?? []).filter(
+        filters.find((item) => item.value === filter.value)!.matches,
+    ),
+);
+// "Select all" means all that are on screen.
+const fresh = computed(() =>
+    visible.value.filter((result) => !existing.value.has(result.place_id)),
 );
 
 watch(
     () => props.selected?.id,
-    () => (chosen.value = []),
+    () => {
+        chosen.value = [];
+        filter.value = 'all';
+    },
 );
 watch(
     () => props.selected?.existing,
@@ -161,9 +170,11 @@ const allChosen = computed(
 );
 
 function toggleAll(): void {
+    const shown = fresh.value.map((result) => result.place_id);
+
     chosen.value = allChosen.value
-        ? []
-        : fresh.value.map((result) => result.place_id);
+        ? chosen.value.filter((id) => !shown.includes(id))
+        : [...new Set([...chosen.value, ...shown])];
 }
 
 function toggle(id: string): void {
@@ -191,15 +202,12 @@ function add(): void {
     );
 }
 
-const statusLabel: Record<Status, string> = {
-    queued: 'Waiting',
-    running: 'Searching',
+const statusLabel: Record<SearchStatus, string> = {
+    queued: 'Waiting to start',
+    running: 'Searching…',
     completed: 'Done',
     failed: 'Failed',
 };
-
-const fieldClass =
-    'h-9 w-full rounded-md border border-input bg-card px-3 text-sm font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
 </script>
 
 <template>
@@ -212,11 +220,23 @@ const fieldClass =
             tone="sky"
             description="Search Google Maps for businesses that could use a virtual tour, then add the best ones to your prospects."
         >
-            <p v-if="remaining !== null" class="text-sm text-muted-foreground">
-                <span class="font-medium text-foreground">{{ remaining }}</span>
-                of {{ allowance.limit }} searches left this month
-            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <p
+                    v-if="remaining !== null"
+                    class="text-sm text-muted-foreground"
+                >
+                    <span class="font-medium text-foreground">{{
+                        remaining
+                    }}</span>
+                    of {{ allowance.limit }} searches left this month
+                </p>
+                <Button v-if="canEdit" @click="newSearch()"
+                    ><Search /> New search</Button
+                >
+            </div>
         </PageHeader>
+
+        <ProspectingSteps current="find" />
 
         <div
             v-if="!available"
@@ -233,389 +253,412 @@ const fieldClass =
             </div>
         </div>
 
-        <!-- Search -->
-        <form
-            v-if="canEdit"
-            class="@container space-y-4 rounded-xl border bg-card p-4 shadow-xs"
-            @submit.prevent="search"
+        <nav
+            v-if="searches.length"
+            class="space-y-2"
+            aria-label="Recent searches"
         >
-            <div class="grid gap-3 @2xl:grid-cols-[1fr_1fr_1.2fr]">
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Type of business
-                    <NativeSelect
-                        v-model="form.category"
-                        :options="categories"
-                        :disabled="form.keyword.trim() !== ''"
-                    />
-                </label>
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Or search for
-                    <input
-                        v-model="form.keyword"
-                        maxlength="120"
-                        placeholder="e.g. boutique hotels, gyms"
-                        :class="fieldClass"
-                    />
-                </label>
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Where
-                    <input
-                        v-model="form.location"
-                        required
-                        maxlength="160"
-                        placeholder="e.g. Lekki, Lagos"
-                        :class="fieldClass"
-                    />
-                    <InputError :message="form.errors.location" />
-                </label>
-            </div>
-            <div class="flex flex-wrap items-end gap-3">
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Rating
-                    <NativeSelect
-                        v-model="form.min_rating"
-                        :options="ratingOptions"
-                        placeholder="Any rating"
-                        class="w-36"
-                    />
-                </label>
-                <label class="grid gap-1.5 text-sm font-medium">
-                    At least
-                    <span class="flex items-center gap-2">
-                        <input
-                            v-model="form.min_reviews"
-                            type="number"
-                            min="0"
-                            placeholder="0"
-                            class="w-24"
-                            :class="fieldClass"
-                        />
-                        <span class="text-sm font-normal text-muted-foreground"
-                            >reviews</span
-                        >
-                    </span>
-                </label>
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Website
-                    <NativeSelect
-                        v-model="form.website"
-                        :options="websiteOptions"
-                        class="w-40"
-                    />
-                </label>
-                <label class="grid gap-1.5 text-sm font-medium">
-                    How many
-                    <NativeSelect
-                        v-model="form.max_results"
-                        :options="sizeOptions"
-                        class="w-40"
-                    />
-                </label>
-                <Button
-                    type="submit"
-                    class="ml-auto"
-                    :disabled="form.processing || !available || remaining === 0"
-                >
-                    <Loader2 v-if="form.processing" class="animate-spin" />
-                    <Search v-else />
-                    Search
-                </Button>
-            </div>
-            <InputError
-                :message="form.errors.category || form.errors.min_rating"
-            />
-            <p v-if="remaining === 0" class="text-sm text-muted-foreground">
-                You've used this month's searches. Upgrade your plan for more.
-            </p>
-        </form>
-
-        <div class="grid gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]">
-            <!-- History -->
-            <aside class="space-y-2">
-                <h2 class="text-sm font-medium text-muted-foreground">
-                    Recent searches
-                </h2>
-                <p
-                    v-if="!searches.length"
-                    class="text-sm text-muted-foreground"
-                >
-                    No searches yet.
-                </p>
+            <h2 class="text-sm font-medium text-muted-foreground">
+                Recent searches
+            </h2>
+            <div class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
                 <button
                     v-for="item in searches"
                     :key="item.id"
                     type="button"
-                    class="w-full rounded-lg border px-3 py-2 text-left text-sm transition hover:bg-muted"
+                    class="w-60 shrink-0 snap-start rounded-xl border bg-card p-3 text-left text-sm shadow-xs transition hover:border-foreground/30"
                     :class="
                         selected?.id === item.id
-                            ? 'border-foreground/30 bg-muted'
-                            : 'bg-card'
+                            ? 'border-primary ring-2 ring-primary/30'
+                            : ''
                     "
+                    :aria-current="selected?.id === item.id"
                     @click="open(item.id)"
                 >
                     <p class="truncate font-medium first-letter:uppercase">
-                        {{ item.label }}
+                        {{ item.what }}
                     </p>
-                    <p class="text-xs text-muted-foreground">
-                        <template v-if="item.status === 'completed'"
-                            >{{ item.results_count }} found ·
-                            {{ item.added_count }} added</template
+                    <p class="truncate text-xs text-muted-foreground">
+                        {{ item.where }}
+                    </p>
+                    <p
+                        class="mt-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                        <span
+                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5"
+                            :class="{
+                                'bg-sky-500/15 text-sky-700 dark:text-sky-300':
+                                    item.status === 'queued' ||
+                                    item.status === 'running',
+                                'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300':
+                                    item.status === 'completed',
+                                'bg-destructive/10 text-destructive':
+                                    item.status === 'failed',
+                            }"
                         >
-                        <template v-else>{{
-                            statusLabel[item.status]
-                        }}</template>
-                        · {{ timeAgo(item.created_at) }}
+                            <Loader2
+                                v-if="
+                                    item.status === 'queued' ||
+                                    item.status === 'running'
+                                "
+                                class="size-3 animate-spin"
+                            />
+                            <template v-if="item.status === 'completed'"
+                                >{{ item.results_count }} found<template
+                                    v-if="item.added_count"
+                                    >, {{ item.added_count }} added</template
+                                ></template
+                            >
+                            <template v-else>{{
+                                statusLabel[item.status]
+                            }}</template>
+                        </span>
+                        <span class="text-muted-foreground">{{
+                            timeAgo(item.created_at)
+                        }}</span>
                     </p>
                 </button>
-            </aside>
+            </div>
+        </nav>
 
-            <!-- Results -->
-            <section class="min-w-0 space-y-3">
-                <div
-                    v-if="!selected"
-                    class="rounded-xl border border-dashed p-12 text-center text-sm text-muted-foreground"
-                >
-                    <HeaderIcon class="mx-auto mb-2 size-6" />
-                    Pick a type of business and a place, then search. Results
-                    show up here for you to review.
+        <!-- Results -->
+        <section class="min-w-0 space-y-3">
+            <EmptyState
+                v-if="!selected"
+                :icon="HeaderIcon"
+                title="Find your next clients"
+                description="Pick a kind of business and a city. We bring back names, ratings, phone numbers and who has no website yet."
+            >
+                <div v-if="canEdit" class="flex flex-col items-center gap-4">
+                    <Button size="lg" @click="newSearch()"
+                        ><Search /> Start your first search</Button
+                    >
+                    <div
+                        class="flex max-w-lg flex-wrap items-center justify-center gap-1.5"
+                    >
+                        <span class="text-xs text-muted-foreground"
+                            >Or try:</span
+                        >
+                        <button
+                            v-for="item in quickStarts"
+                            :key="item.keyword"
+                            type="button"
+                            class="rounded-full border bg-background px-3 py-1 text-xs hover:border-foreground/30 hover:bg-muted"
+                            @click="newSearch({ terms: [item.keyword] })"
+                        >
+                            {{ item.label }}
+                        </button>
+                    </div>
                 </div>
+            </EmptyState>
 
-                <template v-else>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <div class="min-w-0">
-                            <h2
-                                class="truncate font-medium first-letter:uppercase"
-                            >
-                                {{ selected.label }}
-                            </h2>
-                            <p
-                                v-if="selected.status === 'completed'"
-                                class="text-xs text-muted-foreground"
-                            >
-                                {{ selected.results.length }} businesses ·
-                                {{ existing.size }} already in your prospects
-                            </p>
-                        </div>
+            <template v-else>
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="min-w-0">
+                        <h2 class="truncate font-medium first-letter:uppercase">
+                            {{ selected.what }} in {{ selected.where }}
+                        </h2>
+                        <p
+                            v-if="selected.status === 'completed'"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{ selected.results.length }} businesses ·
+                            {{ existing.size }} already in your prospects
+                        </p>
+                    </div>
+                    <div class="ml-auto flex flex-wrap gap-2">
                         <Button
-                            v-if="canEdit && selected.status === 'completed'"
-                            class="ml-auto"
+                            v-if="
+                                canEdit &&
+                                (selected.status === 'completed' ||
+                                    selected.status === 'failed')
+                            "
+                            variant="outline"
+                            @click="newSearch(selected.criteria)"
+                            ><RotateCw /> Change and search again</Button
+                        >
+                        <Button
+                            v-if="
+                                canEdit &&
+                                selected.status === 'completed' &&
+                                selected.results.length
+                            "
                             :disabled="!chosen.length || adding"
                             @click="add"
                         >
                             <Loader2 v-if="adding" class="animate-spin" />
                             <Plus v-else />
-                            Add {{ chosen.length || '' }} to prospects
+                            {{
+                                chosen.length
+                                    ? `Add ${chosen.length} to prospects`
+                                    : 'Tick the ones you want'
+                            }}
                         </Button>
                     </div>
+                </div>
 
-                    <div
-                        v-if="['queued', 'running'].includes(selected.status)"
-                        class="space-y-2"
+                <div
+                    v-if="
+                        selected.status === 'completed' &&
+                        selected.results.length
+                    "
+                    class="flex flex-wrap gap-1.5"
+                >
+                    <button
+                        v-for="item in filters"
+                        :key="item.value"
+                        type="button"
+                        class="rounded-full border px-3 py-1 text-sm transition-colors"
+                        :class="
+                            filter === item.value
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'bg-card text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="filter === item.value"
+                        @click="filter = item.value"
                     >
-                        <p
-                            class="flex items-center gap-2 text-sm text-muted-foreground"
+                        {{ item.label }}
+                        <span class="opacity-70">{{ counts[item.value] }}</span>
+                    </button>
+                </div>
+
+                <WorkingState
+                    v-if="['queued', 'running'].includes(selected.status)"
+                    :key="selected.id"
+                    :icon="HeaderIcon"
+                    :title="`Looking for ${selected.what} in ${selected.where}`"
+                    :steps="[
+                        'Opening Google Maps…',
+                        'Collecting businesses in the area…',
+                        'Reading ratings and reviews…',
+                        'Picking up phone numbers and emails…',
+                        'Checking who has a website…',
+                        'Still going. Larger searches take a few minutes.',
+                    ]"
+                    hint="You can leave this page. The results will be waiting under Recent searches."
+                >
+                    <p
+                        v-if="selected.progress.terms.length > 1"
+                        class="text-sm font-medium"
+                    >
+                        Kind {{ selected.progress.step + 1 }} of
+                        {{ selected.progress.terms.length }}:
+                        {{ selected.progress.terms[selected.progress.step] }}
+                    </p>
+                </WorkingState>
+
+                <EmptyState
+                    v-else-if="selected.status === 'failed'"
+                    :icon="AlertCircle"
+                    title="That search did not finish"
+                    :description="selected.error ?? 'Please try again.'"
+                >
+                    <Button v-if="canEdit" @click="newSearch(selected.criteria)"
+                        ><RotateCw /> Try again</Button
+                    >
+                </EmptyState>
+
+                <EmptyState
+                    v-else-if="!selected.results.length"
+                    :icon="SearchX"
+                    title="Nothing matched"
+                    description="Try a bigger city, another kind of business, or fewer filters."
+                >
+                    <Button v-if="canEdit" @click="newSearch(selected.criteria)"
+                        ><RotateCw /> Change and search again</Button
+                    >
+                </EmptyState>
+
+                <p
+                    v-else-if="!visible.length"
+                    class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground"
+                >
+                    No businesses in this filter.
+                </p>
+
+                <div
+                    v-else
+                    class="overflow-x-auto rounded-xl border bg-card shadow-xs"
+                >
+                    <table class="w-full min-w-[44rem] text-sm">
+                        <thead
+                            class="border-b bg-muted/40 text-left text-xs text-muted-foreground"
                         >
-                            <Loader2 class="size-4 animate-spin" /> Searching
-                            Google Maps… this can take a minute.
-                        </p>
-                        <div
-                            v-for="n in 5"
-                            :key="n"
-                            class="h-14 animate-pulse rounded-lg bg-muted"
-                        />
-                    </div>
-
-                    <p
-                        v-else-if="selected.status === 'failed'"
-                        class="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"
-                    >
-                        <AlertCircle class="size-4 text-destructive" />
-                        {{ selected.error }}
-                    </p>
-
-                    <p
-                        v-else-if="!selected.results.length"
-                        class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground"
-                    >
-                        Nothing matched. Try a wider area or fewer filters.
-                    </p>
-
-                    <div
-                        v-else
-                        class="overflow-x-auto rounded-xl border bg-card shadow-xs"
-                    >
-                        <table class="w-full min-w-[44rem] text-sm">
-                            <thead
-                                class="border-b bg-muted/40 text-left text-xs text-muted-foreground"
+                            <tr>
+                                <th class="w-10 px-3 py-2.5">
+                                    <input
+                                        v-if="canEdit && fresh.length"
+                                        type="checkbox"
+                                        class="size-4 accent-sky-500"
+                                        aria-label="Select all new businesses"
+                                        :checked="allChosen"
+                                        @change="toggleAll"
+                                    />
+                                </th>
+                                <th class="px-3 py-2.5 font-medium">
+                                    Business
+                                </th>
+                                <th class="px-3 py-2.5 font-medium">Rating</th>
+                                <th class="px-3 py-2.5 font-medium">Website</th>
+                                <th class="px-3 py-2.5 font-medium">Contact</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="result in visible"
+                                :key="result.place_id"
+                                class="border-b last:border-0"
+                                :class="[
+                                    existing.has(result.place_id)
+                                        ? 'opacity-60'
+                                        : 'cursor-pointer hover:bg-muted/40',
+                                    chosen.includes(result.place_id)
+                                        ? 'bg-sky-500/5'
+                                        : '',
+                                ]"
+                                @click="
+                                    canEdit &&
+                                    !existing.has(result.place_id) &&
+                                    toggle(result.place_id)
+                                "
                             >
-                                <tr>
-                                    <th class="w-10 px-3 py-2.5">
-                                        <input
-                                            v-if="canEdit && fresh.length"
-                                            type="checkbox"
-                                            class="size-4 accent-sky-500"
-                                            aria-label="Select all new businesses"
-                                            :checked="allChosen"
-                                            @change="toggleAll"
-                                        />
-                                    </th>
-                                    <th class="px-3 py-2.5 font-medium">
-                                        Business
-                                    </th>
-                                    <th class="px-3 py-2.5 font-medium">
-                                        Rating
-                                    </th>
-                                    <th class="px-3 py-2.5 font-medium">
-                                        Website
-                                    </th>
-                                    <th class="px-3 py-2.5 font-medium">
-                                        Contact
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="result in selected.results"
-                                    :key="result.place_id"
-                                    class="border-b last:border-0"
-                                    :class="[
-                                        existing.has(result.place_id)
-                                            ? 'opacity-60'
-                                            : 'cursor-pointer hover:bg-muted/40',
-                                        chosen.includes(result.place_id)
-                                            ? 'bg-sky-500/5'
-                                            : '',
-                                    ]"
-                                    @click="
-                                        canEdit &&
-                                        !existing.has(result.place_id) &&
-                                        toggle(result.place_id)
-                                    "
-                                >
-                                    <td class="px-3 py-2.5" @click.stop>
-                                        <Check
-                                            v-if="existing.has(result.place_id)"
-                                            class="size-4 text-emerald-500"
-                                            aria-label="Already in prospects"
-                                        />
-                                        <input
-                                            v-else-if="canEdit"
-                                            type="checkbox"
-                                            class="size-4 accent-sky-500"
-                                            :aria-label="`Select ${result.name}`"
-                                            :checked="
-                                                chosen.includes(result.place_id)
-                                            "
-                                            @change="toggle(result.place_id)"
-                                        />
-                                    </td>
-                                    <td class="max-w-[18rem] px-3 py-2.5">
-                                        <p class="truncate font-medium">
-                                            {{ result.name }}
-                                        </p>
-                                        <p
-                                            class="flex items-center gap-1 truncate text-xs text-muted-foreground"
+                                <td class="px-3 py-2.5" @click.stop>
+                                    <Check
+                                        v-if="existing.has(result.place_id)"
+                                        class="size-4 text-emerald-500"
+                                        aria-label="Already in prospects"
+                                    />
+                                    <input
+                                        v-else-if="canEdit"
+                                        type="checkbox"
+                                        class="size-4 accent-sky-500"
+                                        :aria-label="`Select ${result.name}`"
+                                        :checked="
+                                            chosen.includes(result.place_id)
+                                        "
+                                        @change="toggle(result.place_id)"
+                                    />
+                                </td>
+                                <td class="max-w-[18rem] px-3 py-2.5">
+                                    <p class="truncate font-medium">
+                                        {{ result.name }}
+                                    </p>
+                                    <p
+                                        class="flex items-center gap-1 truncate text-xs text-muted-foreground"
+                                    >
+                                        {{ result.type }}
+                                        <template
+                                            v-if="result.type && result.city"
+                                            >·</template
                                         >
-                                            {{ result.type }}
-                                            <template
-                                                v-if="
-                                                    result.type && result.city
-                                                "
-                                                >·</template
-                                            >
-                                            {{ result.city }}
-                                            <a
-                                                v-if="result.maps_url"
-                                                :href="result.maps_url"
-                                                target="_blank"
-                                                rel="noopener"
-                                                class="ml-1 hover:text-foreground"
-                                                :aria-label="`${result.name} on Google Maps`"
-                                                @click.stop
-                                                ><MapPin class="size-3.5"
-                                            /></a>
-                                        </p>
-                                    </td>
-                                    <td class="px-3 py-2.5 whitespace-nowrap">
-                                        <span
-                                            v-if="result.rating !== null"
-                                            class="inline-flex items-center gap-1"
-                                            ><Star
-                                                class="size-3.5 fill-amber-400 text-amber-400"
-                                            />{{ result.rating.toFixed(1) }}
-                                            <span
-                                                class="text-xs text-muted-foreground"
-                                                >({{
-                                                    result.reviews_count ?? 0
-                                                }})</span
-                                            ></span
-                                        >
-                                        <span
-                                            v-else
-                                            class="text-muted-foreground"
-                                            >—</span
-                                        >
-                                    </td>
-                                    <td class="px-3 py-2.5">
+                                        {{ result.city }}
                                         <a
-                                            v-if="result.website"
-                                            :href="result.website"
+                                            v-if="result.maps_url"
+                                            :href="result.maps_url"
                                             target="_blank"
                                             rel="noopener"
-                                            class="inline-flex max-w-[12rem] items-center gap-1 truncate text-muted-foreground hover:text-foreground"
+                                            class="ml-1 hover:text-foreground"
+                                            :aria-label="`${result.name} on Google Maps`"
                                             @click.stop
-                                            ><Globe class="size-3.5 shrink-0" />
-                                            {{
-                                                result.website
-                                                    .replace(
-                                                        /^https?:\/\/(www\.)?/,
-                                                        '',
-                                                    )
-                                                    .replace(/\/$/, '')
-                                            }}</a
-                                        >
+                                            ><MapPin class="size-3.5"
+                                        /></a>
+                                    </p>
+                                </td>
+                                <td class="px-3 py-2.5 whitespace-nowrap">
+                                    <span
+                                        v-if="result.rating !== null"
+                                        class="inline-flex items-center gap-1"
+                                        ><Star
+                                            class="size-3.5 fill-amber-400 text-amber-400"
+                                        />{{ result.rating.toFixed(1) }}
                                         <span
-                                            v-else
-                                            class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-600 dark:text-emerald-400"
-                                            >No website</span
-                                        >
-                                    </td>
-                                    <td
-                                        class="px-3 py-2.5 whitespace-nowrap text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
+                                            >({{
+                                                result.reviews_count ?? 0
+                                            }})</span
+                                        ></span
                                     >
-                                        <span
-                                            v-if="result.phone"
-                                            class="inline-flex items-center gap-1"
-                                            ><Phone class="size-3.5" />{{
-                                                result.phone
-                                            }}</span
-                                        >
-                                        <template v-else>—</template>
-                                        <p
-                                            v-if="result.email"
-                                            class="truncate text-xs"
-                                        >
-                                            {{ result.email }}
-                                        </p>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                    <span v-else class="text-muted-foreground"
+                                        >—</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2.5">
+                                    <a
+                                        v-if="result.website"
+                                        :href="result.website"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="inline-flex max-w-[12rem] items-center gap-1 truncate text-muted-foreground hover:text-foreground"
+                                        @click.stop
+                                        ><Globe class="size-3.5 shrink-0" />
+                                        {{
+                                            result.website
+                                                .replace(
+                                                    /^https?:\/\/(www\.)?/,
+                                                    '',
+                                                )
+                                                .replace(/\/$/, '')
+                                        }}</a
+                                    >
+                                    <span
+                                        v-else
+                                        class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-600 dark:text-emerald-400"
+                                        >No website</span
+                                    >
+                                </td>
+                                <td
+                                    class="px-3 py-2.5 whitespace-nowrap text-muted-foreground"
+                                >
+                                    <span
+                                        v-if="result.phone"
+                                        class="inline-flex items-center gap-1"
+                                        ><Phone class="size-3.5" />{{
+                                            result.phone
+                                        }}</span
+                                    >
+                                    <template v-else>—</template>
+                                    <p
+                                        v-if="result.email"
+                                        class="truncate text-xs"
+                                    >
+                                        {{ result.email }}
+                                    </p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
 
-                    <p
-                        v-if="selected.status === 'completed' && existing.size"
-                        class="text-xs text-muted-foreground"
-                    >
-                        Ticked businesses are already
-                        <Link
-                            :href="prospectRoutes.index()"
-                            class="underline hover:text-foreground"
-                            >in your prospects</Link
-                        >.
-                    </p>
-                </template>
-            </section>
-        </div>
+                <div
+                    v-if="selected.status === 'completed' && existing.size"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4"
+                    role="status"
+                >
+                    <div>
+                        <p class="text-sm font-medium">
+                            {{ existing.size }} of these
+                            {{ existing.size === 1 ? 'is' : 'are' }} in your
+                            prospects
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            Next: contact them and send a proposal.
+                        </p>
+                    </div>
+                    <Button as-child>
+                        <Link :href="prospectRoutes.index()"
+                            >Open prospects <ArrowRight
+                        /></Link>
+                    </Button>
+                </div>
+            </template>
+        </section>
+
+        <SearchDialog
+            v-model:open="searching"
+            :initial="initial"
+            :recent-locations="recentLocations"
+            :remaining="remaining"
+            :available="available"
+        />
     </div>
 </template>

@@ -45,6 +45,9 @@ class ProspectDiscovery
 
     public const RATINGS = [3.0, 3.5, 4.0, 4.5];
 
+    /** Kinds of business one search can cover. */
+    public const MAX_TERMS = 5;
+
     public function __construct(
         protected BusinessFinder $finder,
         protected EntitlementService $entitlements,
@@ -57,7 +60,7 @@ class ProspectDiscovery
     }
 
     /**
-     * @param  array{category: string|null, keyword: string|null, location: string, max_results: int, min_rating: float|null, min_reviews: int|null, website: string}  $criteria
+     * @param  array{category: string|null, keyword: string|null, location: string, max_results: int, min_rating: float|null, min_reviews: int|null, website: string, terms?: list<array{keyword: string, category: string|null}>}  $criteria
      *
      * @throws ValidationException
      */
@@ -73,7 +76,7 @@ class ProspectDiscovery
             'category' => $criteria['category'],
             'keyword' => $criteria['keyword'],
             'location' => $criteria['location'],
-            'filters' => Arr::only($criteria, ['max_results', 'min_rating', 'min_reviews', 'website']),
+            'filters' => Arr::only($criteria, ['max_results', 'min_rating', 'min_reviews', 'website', 'terms']),
             'provider' => $this->finder->name(),
             'status' => ProspectSearch::QUEUED,
         ]);
@@ -93,7 +96,10 @@ class ProspectDiscovery
 
     /**
      * Start the search with the provider, or check on it. Returns true while
-     * the provider is still working, so the job can check again later.
+     * there is still work to do, so the job can come back later.
+     *
+     * The provider takes one kind of business at a time, so several kinds are
+     * searched in turn and the results merged.
      */
     public function run(ProspectSearch $search): bool
     {
@@ -104,14 +110,17 @@ class ProspectDiscovery
         }
 
         $filters = $search->filters ?? [];
+        $terms = $this->terms($search);
+        $step = (int) ($filters['step'] ?? 0);
 
         try {
             $result = $search->provider_job_id
                 ? $this->finder->poll($search->provider_job_id)
                 : $this->finder->start(new BusinessQuery(
-                    keyword: $this->keyword($search),
+                    keyword: $terms[$step]['keyword'],
                     location: $search->location,
-                    maxResults: (int) ($filters['max_results'] ?? 20),
+                    // "How many" is the total, shared between the kinds.
+                    maxResults: (int) ceil((int) ($filters['max_results'] ?? 20) / count($terms)),
                     website: $filters['website'] ?? 'any',
                     minRating: isset($filters['min_rating']) ? (float) $filters['min_rating'] : null,
                 ));
@@ -145,30 +154,57 @@ class ProspectDiscovery
             return true;
         }
 
-        $results = array_values(array_map(
-            fn (FoundBusiness $business): array => $business->toArray(),
-            array_filter($result->businesses, fn (FoundBusiness $business): bool => $this->matches($business, $filters)),
-        ));
+        $results = array_column($search->results ?? [], null, 'place_id');
+
+        foreach ($result->businesses as $business) {
+            if ($this->matches($business, $filters)) {
+                $results[$business->placeId] ??= [...$business->toArray(), 'market' => $terms[$step]['category']];
+            }
+        }
+
+        $more = $step + 1 < count($terms);
 
         $search->forceFill([
-            'status' => ProspectSearch::COMPLETED,
-            'provider_job_id' => $result->jobId ?? $search->provider_job_id,
-            'results' => $results,
+            'status' => $more ? ProspectSearch::RUNNING : ProspectSearch::COMPLETED,
+            'filters' => [...$filters, 'step' => $more ? $step + 1 : $step],
+            'provider_job_id' => $more ? null : ($result->jobId ?? $search->provider_job_id),
+            'results' => array_values($results),
             'results_count' => count($results),
-            'completed_at' => now(),
+            'completed_at' => $more ? null : now(),
             'error' => null,
         ])->save();
 
-        return false;
+        return $more;
     }
 
+    /**
+     * Results already paid for are kept: a search that breaks part way ends
+     * with what it found.
+     */
     public function fail(ProspectSearch $search, string $message): void
     {
+        $found = filled($search->results);
+
         $search->forceFill([
-            'status' => ProspectSearch::FAILED,
-            'error' => $message,
+            'status' => $found ? ProspectSearch::COMPLETED : ProspectSearch::FAILED,
+            'error' => $found ? null : $message,
             'completed_at' => now(),
         ])->save();
+    }
+
+    /**
+     * What a search looks for, one entry per kind of business.
+     *
+     * @return non-empty-list<array{keyword: string, category: string|null}>
+     */
+    public function terms(ProspectSearch $search): array
+    {
+        $terms = $search->filters['terms'] ?? [];
+
+        return $terms !== [] ? $terms : [[
+            'keyword' => $search->keyword ?: (self::CATEGORY_QUERIES[$search->category ?? 'other'] ?? 'businesses'),
+            'category' => $search->category,
+        ]];
     }
 
     /**
@@ -191,11 +227,9 @@ class ProspectDiscovery
 
             $data = [
                 'name' => Str::limit((string) $result['name'], 160, ''),
-                'category' => $search->category && $search->category !== AgencyMarket::Other->value
-                    ? $search->category
-                    : $this->importer->category($result['type'] ?? $search->keyword),
+                'category' => $this->categoryFor($search, $result),
                 'phone' => $result['phone'] ? Str::limit((string) $result['phone'], 40, '') : null,
-                'email' => isset($result['email']) && $result['email'] ? Str::limit((string) $result['email'], 255, '') : null,
+                'email' => isset($result['email']) && ContactEmail::isReal((string) $result['email']) ? Str::limit((string) $result['email'], 255, '') : null,
                 'website' => $result['website'] ? Str::limit((string) $result['website'], 255, '') : null,
                 'address' => $result['address'] ? Str::limit((string) $result['address'], 255, '') : null,
                 'city' => $result['city'] ? Str::limit((string) $result['city'], 80, '') : null,
@@ -252,14 +286,24 @@ class ProspectDiscovery
         )));
     }
 
-    public function queryText(ProspectSearch $search): string
-    {
-        return "{$this->keyword($search)} in {$search->location}";
-    }
-
     public function keyword(ProspectSearch $search): string
     {
-        return $search->keyword ?: (self::CATEGORY_QUERIES[$search->category ?? 'other'] ?? 'businesses');
+        return implode(', ', array_column($this->terms($search), 'keyword'));
+    }
+
+    /**
+     * The market a found business is filed under: that of the kind it was
+     * found by, otherwise a guess from what Google calls it.
+     *
+     * @param  array<string, mixed>  $result
+     */
+    protected function categoryFor(ProspectSearch $search, array $result): ?string
+    {
+        $market = $result['market'] ?? $search->category;
+
+        return $market && $market !== AgencyMarket::Other->value
+            ? $market
+            : $this->importer->category($result['type'] ?? $search->keyword);
     }
 
     /**

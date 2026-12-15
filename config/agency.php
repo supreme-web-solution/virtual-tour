@@ -11,7 +11,7 @@ return [
     |
     */
 
-    'currencies' => ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NGN', 'GHS', 'KES', 'ZAR', 'AED', 'INR', 'NZD', 'SGD'],
+    'currencies' => ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'GHS', 'KES', 'ZAR', 'AED', 'INR', 'NZD', 'SGD'],
 
     /*
     |--------------------------------------------------------------------------

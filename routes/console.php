@@ -11,6 +11,7 @@ use App\Services\Billing\SubscriptionService;
 use App\Services\Cloudflare\SyncCloudflareHostname;
 use App\Services\Credits\CreditService;
 use App\Services\Domains\DomainService;
+use App\Services\Payments\OnlinePayments;
 use App\Services\Tours\TourAnalyticsService;
 use App\Services\Video\VideoAssemblyService;
 use Illuminate\Foundation\Inspiring;
@@ -160,6 +161,15 @@ Artisan::command('billing:run', function (Billing $billing) {
 })->purpose('Raise renewal invoices, send reminders and suspend unpaid hosting');
 
 Schedule::command('billing:run')->dailyAt('08:00')->withoutOverlapping();
+
+/*
+ * Card payments where the client never came back to the invoice page.
+ */
+Artisan::command('payments:check', function (OnlinePayments $payments) {
+    $this->info("Confirmed {$payments->checkPending()} payment(s).");
+})->purpose('Confirm unfinished card payments with the provider');
+
+Schedule::command('payments:check')->everyTenMinutes()->withoutOverlapping();
 
 /*
  * Safety net for credits: an AI job that was queued but never started (for

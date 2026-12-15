@@ -237,7 +237,7 @@ const creditsError = computed(
                             v-model="planForm.description"
                             rows="5"
                             :maxlength="limits.max_description_length"
-                            placeholder="A modern luxury four-bedroom apartment in Lagos, contemporary African interior design, large windows, marble flooring, warm natural lighting and premium furnishings."
+                            placeholder="A modern luxury four-bedroom apartment in Austin, contemporary interior design, large windows, marble flooring, warm natural lighting and premium furnishings."
                         />
                         <InputError :message="planForm.errors.description" />
                     </div>

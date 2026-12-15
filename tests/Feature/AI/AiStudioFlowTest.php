@@ -39,7 +39,7 @@ beforeEach(function () {
     $this->storage = new FakeMediaStorage;
     $this->panoramaProvider = new FakePanoramaProvider;
     $this->ai = new FakeStructuredOutputProvider([
-        'tour_title' => 'Lagos Penthouse',
+        'tour_title' => 'Austin Penthouse',
         'tour_description' => 'A bright penthouse',
         'scenes' => [
             ['key' => 'living', 'title' => 'Living Room', 'room_type' => 'living_room', 'description' => 'Open plan', 'panorama_prompt' => 'A bright open-plan living room with marble floors', 'negative_prompt' => 'people', 'suggested_order' => 1, 'connections' => ['kitchen']],
@@ -64,7 +64,7 @@ function completedPlan(User $owner): AiGeneration
         'generation_type' => GenerationType::ScenePlan,
         'provider' => 'openai',
         'status' => GenerationStatus::Queued,
-        'input_payload' => ['description' => 'A penthouse in Lagos with sea views', 'scene_count' => 2, 'property_type' => 'apartment'],
+        'input_payload' => ['description' => 'A penthouse in Austin with sea views', 'scene_count' => 2, 'property_type' => 'apartment'],
     ]);
     $plan->workspace_id = (int) $owner->current_workspace_id;
     $plan->save();
@@ -107,7 +107,7 @@ test('describing a property reserves one credit and queues a scene plan', functi
 
     $this->actingAs($this->owner)
         ->post(route('ai-studio.plans.store'), [
-            'description' => 'A modern luxury four-bedroom apartment in Lagos with marble floors',
+            'description' => 'A modern luxury four-bedroom apartment in Austin with marble floors',
             'property_type' => 'apartment',
             'scene_count' => 2,
         ])
@@ -133,7 +133,7 @@ test('a scene plan is created from validated AI output and its credit charged', 
     $this->actingAs($this->owner)
         ->get(route('ai-studio.plans.show', $plan))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('ai-studio/Plan')->where('plan.result.tour_title', 'Lagos Penthouse'));
+        ->assertInertia(fn ($page) => $page->component('ai-studio/Plan')->where('plan.result.tour_title', 'Austin Penthouse'));
 });
 
 test('a failed plan releases its credit', function () {
@@ -151,7 +151,7 @@ test('nothing is planned without enough credits', function () {
     $poor = User::factory()->withWorkspace()->create();
 
     $this->actingAs($poor)
-        ->post(route('ai-studio.plans.store'), ['description' => 'A modern luxury apartment in Lagos with views', 'property_type' => 'apartment', 'scene_count' => 2])
+        ->post(route('ai-studio.plans.store'), ['description' => 'A modern luxury apartment in Austin with views', 'property_type' => 'apartment', 'scene_count' => 2])
         ->assertSessionHasErrors('credits');
 
     expect(AiGeneration::count())->toBe(0);
@@ -355,7 +355,7 @@ test('viewers cannot spend credits and other workspaces cannot see generations',
     $plan = completedPlan($this->owner);
     $outsider = User::factory()->withWorkspace()->create();
 
-    $this->actingAs($viewer)->post(route('ai-studio.plans.store'), ['description' => 'A modern luxury apartment in Lagos', 'property_type' => 'apartment', 'scene_count' => 1])->assertForbidden();
+    $this->actingAs($viewer)->post(route('ai-studio.plans.store'), ['description' => 'A modern luxury apartment in Austin', 'property_type' => 'apartment', 'scene_count' => 1])->assertForbidden();
     $this->actingAs($viewer)->post(route('ai-studio.plans.generate', $plan), generatePayload())->assertForbidden();
     $this->actingAs($viewer)->get(route('ai-studio.plans.show', $plan))->assertOk();
     $this->actingAs($outsider)->get(route('ai-studio.plans.show', $plan))->assertForbidden();

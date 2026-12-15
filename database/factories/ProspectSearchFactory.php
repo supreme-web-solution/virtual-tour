@@ -21,7 +21,7 @@ class ProspectSearchFactory extends Factory
         return [
             'workspace_id' => Workspace::factory(),
             'category' => 'hotels',
-            'location' => 'Lagos, Nigeria',
+            'location' => 'Austin, United States',
             'filters' => [],
             'provider' => 'mindcase',
             'status' => ProspectSearch::COMPLETED,

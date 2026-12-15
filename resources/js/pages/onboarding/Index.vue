@@ -16,7 +16,9 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import { countryOptions } from '@/components/discover/places';
 import InputError from '@/components/InputError.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -81,6 +83,9 @@ const steps = [
 const step = ref(props.firstRun ? -1 : 0);
 const current = computed(() => steps[step.value] ?? null);
 
+// Kept separate from the form so the saved choice stays in the list.
+const countries = countryOptions(props.agency.country ?? '');
+
 const form = useForm({
     name: props.agency.name,
     tagline: props.agency.tagline ?? '',
@@ -89,7 +94,7 @@ const form = useForm({
     secondary_color: props.agency.secondary_color ?? '#0f172a',
     accent_color: props.agency.accent_color ?? '#10b981',
     markets: [...props.agency.markets],
-    country: props.agency.country ?? '',
+    country: props.agency.country ?? 'United States',
     city: props.agency.city ?? '',
     service_areas: props.agency.service_areas ?? '',
     currency: props.agency.currency,
@@ -579,11 +584,11 @@ const progress = computed(() =>
                     >
                         <div class="grid gap-2">
                             <Label for="agency-country">Country</Label>
-                            <Input
+                            <NativeSelect
                                 id="agency-country"
                                 v-model="form.country"
-                                maxlength="80"
-                                placeholder="e.g. Nigeria"
+                                :options="countries"
+                                searchable
                             />
                             <InputError :message="form.errors.country" />
                         </div>
@@ -593,7 +598,7 @@ const progress = computed(() =>
                                 id="agency-city"
                                 v-model="form.city"
                                 maxlength="80"
-                                placeholder="e.g. Lagos"
+                                placeholder="e.g. Austin"
                             />
                             <InputError :message="form.errors.city" />
                         </div>
@@ -603,7 +608,7 @@ const progress = computed(() =>
                                 id="agency-areas"
                                 v-model="form.service_areas"
                                 maxlength="255"
-                                placeholder="e.g. Lekki, Victoria Island, Ikoyi"
+                                placeholder="e.g. Downtown, East Austin, South Congress"
                             />
                             <InputError :message="form.errors.service_areas" />
                         </div>
@@ -611,19 +616,16 @@ const progress = computed(() =>
                             <Label for="agency-currency"
                                 >Operating currency</Label
                             >
-                            <select
+                            <NativeSelect
                                 id="agency-currency"
                                 v-model="form.currency"
-                                class="h-9 rounded-md border bg-transparent px-3 text-sm shadow-xs"
-                            >
-                                <option
-                                    v-for="currency in currencies"
-                                    :key="currency"
-                                    :value="currency"
-                                >
-                                    {{ currency }}
-                                </option>
-                            </select>
+                                :options="
+                                    currencies.map((currency) => ({
+                                        value: currency,
+                                        label: currency,
+                                    }))
+                                "
+                            />
                             <InputError :message="form.errors.currency" />
                         </div>
                     </div>

@@ -16,6 +16,7 @@ import {
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import MediaPickField from '@/components/create/MediaPickField.vue';
+import WorkingState from '@/components/WorkingState.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -714,6 +715,18 @@ const placeholders = computed(() =>
                             {{ readingListing ? 'Reading…' : 'Read' }}
                         </Button>
                     </form>
+
+                    <WorkingState
+                        v-if="readingListing"
+                        :icon="Globe"
+                        title="Reading the listing"
+                        :steps="[
+                            'Opening the page…',
+                            'Picking out the property details…',
+                            'Collecting the photos…',
+                            'Almost there…',
+                        ]"
+                    />
 
                     <p
                         v-if="listing?.status === 'failed'"

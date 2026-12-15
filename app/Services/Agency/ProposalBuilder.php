@@ -73,7 +73,7 @@ class ProposalBuilder
         $deliverables = array_values(array_filter([
             __('A hosted, shareable virtual tour'),
             __('Embed code for your website'),
-            $package->hosting_months ? __(':count months of hosting', ['count' => $package->hosting_months]) : null,
+            $package->hosting_months ? trans_choice('{1} :count month of hosting|[2,*] :count months of hosting', $package->hosting_months, ['count' => $package->hosting_months]) : null,
         ]));
         $proposal->content = [
             ...$proposal->sections(),

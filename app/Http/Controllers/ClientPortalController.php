@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ResolvesCurrentWorkspace;
 use App\Mail\ClientMail;
 use App\Models\Client;
 use App\Services\ActivityLogger;
+use App\Support\MailFailure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -57,7 +58,7 @@ class ClientPortalController extends Controller
             } catch (Throwable $exception) {
                 report($exception);
 
-                throw ValidationException::withMessages(['action' => __('The email could not be sent. Please check the address and try again.')]);
+                throw ValidationException::withMessages(['action' => MailFailure::message($exception)]);
             }
 
             $message = __('Portal link emailed to :email.', ['email' => $client->email]);

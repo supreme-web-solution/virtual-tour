@@ -18,6 +18,7 @@ import {
     Trash2,
     TriangleAlert,
     X,
+    Clapperboard,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -28,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import WorkingState from '@/components/WorkingState.vue';
 import { useGenerationStatus } from '@/composables/useGenerationStatus';
 import videos from '@/routes/videos';
 import CommentsPanel from '@/components/CommentsPanel.vue';
@@ -300,17 +302,18 @@ const frameClass = computed(() =>
         </div>
 
         <!-- Planning -->
-        <section
+        <WorkingState
             v-if="video.status === 'planning'"
-            class="flex flex-col items-center gap-3 rounded-lg border bg-card p-10 text-center shadow-sm"
-        >
-            <Spinner class="size-6" />
-            <p class="font-medium">Planning your storyboard…</p>
-            <p class="text-sm text-muted-foreground">
-                AI is looking at your images and choosing shots, camera moves
-                and music. This takes under a minute.
-            </p>
-        </section>
+            :icon="Clapperboard"
+            title="Planning your storyboard"
+            :steps="[
+                'Looking at your images…',
+                'Choosing the shots and their order…',
+                'Picking camera moves and music…',
+                'Almost there…',
+            ]"
+            hint="This usually takes under a minute."
+        />
 
         <section
             v-else-if="video.status === 'failed' && !shots.length"
@@ -355,13 +358,18 @@ const frameClass = computed(() =>
                     </div>
                 </section>
 
-                <section
+                <WorkingState
                     v-if="video.status === 'rendering'"
-                    class="flex items-center gap-3 rounded-lg border bg-card p-4 text-sm shadow-sm"
-                >
-                    <Spinner /> Assembling clips, transitions and sound… this
-                    usually takes a minute or two.
-                </section>
+                    :icon="Clapperboard"
+                    title="Assembling your video"
+                    :steps="[
+                        'Lining up the clips…',
+                        'Adding transitions…',
+                        'Mixing the sound…',
+                        'Saving the final video…',
+                    ]"
+                    hint="This usually takes a minute or two. You can leave this page."
+                />
                 <p
                     v-if="video.latest_export?.status === 'failed'"
                     class="rounded-md border p-3 text-sm text-red-700 dark:text-red-300"

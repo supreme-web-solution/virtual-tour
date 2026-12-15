@@ -15,12 +15,12 @@ function agencyDetails(array $overrides = []): array
         'secondary_color' => '#0F172A',
         'accent_color' => '#10B981',
         'markets' => ['hotels', 'real_estate'],
-        'country' => 'Nigeria',
-        'city' => 'Lagos',
-        'service_areas' => 'Lekki, Ikoyi',
-        'currency' => 'NGN',
+        'country' => 'United States',
+        'city' => 'Austin',
+        'service_areas' => 'Downtown, South Congress',
+        'currency' => 'GBP',
         'email' => 'hello@elite.test',
-        'phone' => '+234 800 000 0000',
+        'phone' => '+1 512 555 0100',
         'whatsapp' => '',
         'website' => '',
         ...$overrides,
@@ -50,8 +50,8 @@ test('launching the agency saves its profile, publishes its page and opens the a
         ->and($workspace->brand()['primary_color'])->toBe('#2563EB')
         ->and($workspace->agencyProfile())->toMatchArray([
             'markets' => ['hotels', 'real_estate'],
-            'country' => 'Nigeria',
-            'currency' => 'NGN',
+            'country' => 'United States',
+            'currency' => 'GBP',
             'secondary_color' => '#0F172A',
             'whatsapp' => null,
         ])

@@ -17,7 +17,7 @@ beforeEach(function () {
     $this->workspace->forceFill([
         'name' => 'Elite Virtual Tours',
         'channel_slug' => 'elite-tours',
-        'agency_profile' => ['markets' => ['hotels'], 'city' => 'Lagos', 'country' => 'Nigeria', 'email' => 'hello@elite.test'],
+        'agency_profile' => ['markets' => ['hotels'], 'city' => 'Austin', 'country' => 'United States', 'email' => 'hello@elite.test'],
     ])->save();
 });
 
@@ -35,7 +35,7 @@ function enquiry(array $overrides = []): array
         'kind' => 'contact',
         'name' => 'Ada Hotelier',
         'email' => 'ada@hotel.test',
-        'phone' => '+234 800 000 0000',
+        'phone' => '+1 512 555 0100',
         'message' => 'We want a tour of our hotel.',
         'hp_note' => '',
         'form_token' => Crypt::encryptString((string) now()->subMinute()->getTimestamp()),
@@ -53,7 +53,7 @@ test('a published agency website is served at the agency address with content wr
             ->where('site.brand.name', 'Elite Virtual Tours')
             ->where('site.content.hero.headline', 'Let guests walk through your hotel before they book')
             ->where('site.markets.0.value', 'hotels')
-            ->where('site.contact.location', 'Lagos, Nigeria')
+            ->where('site.contact.location', 'Austin, United States')
             ->where('enquiryUrl', '/elite-tours/enquiries'));
 });
 

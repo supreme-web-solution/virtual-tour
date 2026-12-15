@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { Check, Loader2, Sparkles, TriangleAlert } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import BeforeAfter from '@/components/media/BeforeAfter.vue';
+import WorkingState from '@/components/WorkingState.vue';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -197,18 +198,17 @@ function again(): void {
             </DialogHeader>
 
             <!-- Working -->
-            <div
+            <WorkingState
                 v-if="enhancement?.status === 'working'"
-                class="flex flex-col items-center gap-3 py-12 text-center"
-            >
-                <Loader2 class="size-7 animate-spin" />
-                <p class="font-medium">Enhancing your photo…</p>
-                <p class="text-sm text-muted-foreground">
-                    This usually takes under a minute. You can close this and
-                    keep working: the photo shows "Enhancing…" in your library,
-                    and the result appears there when it is ready.
-                </p>
-            </div>
+                :icon="Sparkles"
+                title="Enhancing your photo"
+                :steps="[
+                    'Sending your photo…',
+                    'Sharpening detail and fixing the light…',
+                    'Finishing touches…',
+                ]"
+                hint="This usually takes under a minute. You can close this and keep working: the result appears in your library when it is ready."
+            />
 
             <!-- Done -->
             <div

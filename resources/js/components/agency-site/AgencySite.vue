@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NativeSelect from '@/components/NativeSelect.vue';
 import { useForm } from '@inertiajs/vue3';
 import {
     ArrowRight,
@@ -273,7 +274,7 @@ function packageFeatures(item: SitePackage): string[] {
         item.includes_branding ? 'Your branding on the tour' : null,
         item.delivery_days ? `Delivered in ${item.delivery_days} days` : null,
         item.hosting_months
-            ? `${item.hosting_months} months of hosting included`
+            ? `${item.hosting_months} ${item.hosting_months === 1 ? 'month' : 'months'} of hosting included`
             : null,
         ...item.add_ons.map(
             (addOn) =>
@@ -993,21 +994,16 @@ const today = new Date().toISOString().slice(0, 10);
                                         class="grid gap-1.5 text-sm"
                                     >
                                         Type of business
-                                        <select
+                                        <NativeSelect
                                             v-model="bookingForm.business_type"
-                                            class="h-10 rounded-md border px-3"
-                                            :class="theme.input"
-                                        >
-                                            <option value="">Choose…</option>
-                                            <option
-                                                v-for="market in site.markets"
-                                                :key="market.value"
-                                                :value="market.value"
-                                                class="text-slate-900"
-                                            >
-                                                {{ market.label }}
-                                            </option>
-                                        </select>
+                                            :options="site.markets"
+                                            placeholder="Choose…"
+                                            aria-label="Type of business"
+                                            :trigger-class="[
+                                                'rounded-md data-[size=default]:h-10',
+                                                theme.input,
+                                            ]"
+                                        />
                                     </label>
                                     <label class="grid gap-1.5 text-sm">
                                         Preferred date

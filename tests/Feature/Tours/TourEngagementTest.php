@@ -165,7 +165,7 @@ test('contact details are shown to visitors only while the toggle is on', functi
 });
 
 test('the map appears only when enabled and the property has coordinates', function () {
-    $property = Property::factory()->inWorkspace($this->workspace)->create(['latitude' => 6.4281, 'longitude' => 3.4219, 'city' => 'Lagos']);
+    $property = Property::factory()->inWorkspace($this->workspace)->create(['latitude' => 6.4281, 'longitude' => 3.4219, 'city' => 'Austin']);
     $this->tour->update(['property_id' => $property->id, 'map_settings' => ['enabled' => true]]);
 
     $this->get(route('tours.public', ['publicId' => $this->tour->public_id]))
@@ -251,9 +251,9 @@ test('spam traps, required phone and a disabled form all stop enquiries', functi
     $this->postJson($url, leadPayload())->assertNotFound();
 
     $this->tour->update(['lead_settings' => ['enabled' => true, 'require_phone' => true]]);
-    $this->postJson($url, leadPayload(['phone' => '+234 801 234 5678', 'hp_note' => 'spam']))->assertJsonValidationErrors('hp_note');
-    $this->postJson($url, leadPayload(['phone' => '+234 801 234 5678', 'form_token' => Crypt::encryptString((string) now()->getTimestamp())]))->assertJsonValidationErrors('message');
-    $this->postJson($url, leadPayload(['phone' => '+234 801 234 5678', 'human_events' => 0]))->assertJsonValidationErrors('human_events');
+    $this->postJson($url, leadPayload(['phone' => '+1 512 555 0134', 'hp_note' => 'spam']))->assertJsonValidationErrors('hp_note');
+    $this->postJson($url, leadPayload(['phone' => '+1 512 555 0134', 'form_token' => Crypt::encryptString((string) now()->getTimestamp())]))->assertJsonValidationErrors('message');
+    $this->postJson($url, leadPayload(['phone' => '+1 512 555 0134', 'human_events' => 0]))->assertJsonValidationErrors('human_events');
     $this->postJson($url, leadPayload())->assertJsonValidationErrors('phone');
 
     expect(TourLead::count())->toBe(0);

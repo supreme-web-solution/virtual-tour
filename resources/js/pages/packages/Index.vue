@@ -153,7 +153,9 @@ function features(item: SitePackage): string[] {
         item.includes_floor_plan ? 'Floor plan' : null,
         item.includes_branding ? 'Branding' : null,
         item.delivery_days ? `${item.delivery_days}-day delivery` : null,
-        item.hosting_months ? `${item.hosting_months} months hosting` : null,
+        item.hosting_months
+            ? `${item.hosting_months} ${item.hosting_months === 1 ? 'month' : 'months'} hosting`
+            : null,
     ].filter((feature): feature is string => feature !== null);
 }
 

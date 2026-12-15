@@ -163,7 +163,7 @@ class MindcaseFinder implements BusinessFinder
 
         if (str_contains($normalised, 'valid location') || str_contains($normalised, 'location was not recognized')
             || str_contains($normalised, 'invalid location') || str_contains($normalised, 'location not found')) {
-            return __('That location was not recognised. Use a city or area, such as "Lekki, Lagos", rather than a street address, then search again.');
+            return __('That location was not recognised. Use a city or area, such as "Downtown, Austin", rather than a street address, then search again.');
         }
 
         return __('The search could not be completed. Please try again.');
@@ -214,7 +214,7 @@ class MindcaseFinder implements BusinessFinder
         }
 
         foreach ((array) $value as $candidate) {
-            if (is_string($candidate) && filter_var(trim($candidate), FILTER_VALIDATE_EMAIL)) {
+            if (is_string($candidate) && ContactEmail::isReal(trim($candidate))) {
                 return trim($candidate);
             }
         }

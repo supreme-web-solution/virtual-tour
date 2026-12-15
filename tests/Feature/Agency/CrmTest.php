@@ -32,7 +32,7 @@ beforeEach(function () {
         'name' => 'Grand Hotel',
         'contact_name' => 'Ada',
         'email' => 'ada@grand.test',
-        'phone' => '+234 801 234 5678',
+        'phone' => '+1 512 555 0134',
     ]);
 });
 

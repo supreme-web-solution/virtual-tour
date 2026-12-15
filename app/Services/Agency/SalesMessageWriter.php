@@ -167,7 +167,7 @@ class SalesMessageWriter
                 $package->includes_hotspots ? 'interactive hotspots' : null,
                 $package->includes_floor_plan ? 'a floor plan' : null,
                 $package->includes_branding ? 'their own branding' : null,
-                $package->hosting_months ? "{$package->hosting_months} months of hosting" : null,
+                $package->hosting_months ? "{$package->hosting_months} ".Str::plural('month', $package->hosting_months).' of hosting' : null,
                 $package->delivery_days ? "delivery in {$package->delivery_days} days" : null,
             ]);
             $lines[] = '';

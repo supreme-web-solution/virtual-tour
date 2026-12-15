@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { CheckCircle2, Download, ExternalLink } from '@lucide/vue';
-import { computed } from 'vue';
+import { Head, useForm, usePage, usePoll } from '@inertiajs/vue3';
+import { CheckCircle2, Download, ExternalLink, Lock } from '@lucide/vue';
+import { computed, watch } from 'vue';
 import type { InvoiceRow } from '@/components/billing/types';
 import type { ProposalAgency } from '@/components/proposals/types';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -19,8 +19,36 @@ const props = defineProps<{
     };
     agency: ProposalAgency;
     payment: { payment_link: string | null; instructions: string | null };
+    online: { provider: string; label: string; test_mode: boolean }[];
+    notice: 'paid' | 'pending' | 'failed' | 'cancelled' | null;
+    payUrl: string;
     pdfUrl: string;
 }>();
+
+const form = useForm({});
+const page = usePage();
+const payError = computed(
+    () => (page.props.errors as Record<string, string>).payment,
+);
+const hasOtherWays = computed(() =>
+    Boolean(props.payment.payment_link || props.payment.instructions),
+);
+
+function pay(provider: string): void {
+    form.post(`${props.payUrl}/${provider}`, { preserveScroll: true });
+}
+
+// While a payment is being confirmed the page keeps itself up to date.
+const { start, stop } = usePoll(
+    8000,
+    { only: ['invoice', 'online'] },
+    { autoStart: false },
+);
+watch(
+    () => props.notice === 'pending' && props.invoice.status !== 'paid',
+    (waiting) => (waiting ? start() : stop()),
+    { immediate: true },
+);
 
 const accent = computed(() =>
     props.agency.color && /^#[0-9a-f]{6}$/i.test(props.agency.color)
@@ -130,6 +158,75 @@ const money = (cents: number) => formatMoney(cents, props.invoice.currency);
                 class="space-y-3 rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200"
             >
                 <h2 class="font-semibold text-slate-900">How to pay</h2>
+
+                <p
+                    v-if="notice === 'pending'"
+                    class="rounded-md bg-amber-50 p-3 text-sm text-amber-800"
+                    role="status"
+                >
+                    We are confirming your payment. This page updates by itself.
+                    Please do not pay again.
+                </p>
+                <p
+                    v-else-if="notice === 'cancelled' || notice === 'failed'"
+                    class="rounded-md bg-slate-100 p-3 text-sm"
+                    role="status"
+                >
+                    {{
+                        notice === 'failed'
+                            ? 'That payment did not go through.'
+                            : 'Payment cancelled.'
+                    }}
+                    Nothing was charged. You can try again.
+                </p>
+                <p
+                    v-if="payError"
+                    class="rounded-md bg-rose-50 p-3 text-sm text-rose-800"
+                    role="alert"
+                >
+                    {{ payError }}
+                </p>
+
+                <template v-if="online.length">
+                    <button
+                        v-for="(option, index) in online"
+                        :key="option.provider"
+                        type="button"
+                        class="flex w-full items-center justify-center gap-2 rounded-md px-4 py-3 text-sm font-semibold hover:opacity-90 disabled:opacity-60"
+                        :class="
+                            index === 0
+                                ? 'bg-[var(--accent)] text-white'
+                                : 'border border-slate-300 text-slate-800'
+                        "
+                        :disabled="form.processing"
+                        @click="pay(option.provider)"
+                    >
+                        <Lock class="size-4" />
+                        Pay {{ money(invoice.total_cents) }} with
+                        {{ option.label }}
+                    </button>
+                    <p class="text-xs text-slate-500">
+                        You finish on
+                        {{
+                            online.length > 1
+                                ? 'a secure page'
+                                : online[0].label
+                        }}. Your card details are never seen by us.
+                    </p>
+                    <p
+                        v-if="online.some((option) => option.test_mode)"
+                        class="text-xs font-medium text-amber-700"
+                    >
+                        Test mode: no real money will be taken.
+                    </p>
+                    <p
+                        v-if="hasOtherWays"
+                        class="border-t border-slate-100 pt-3 text-sm font-medium text-slate-900"
+                    >
+                        Or pay another way
+                    </p>
+                </template>
+
                 <a
                     v-if="payment.payment_link"
                     :href="payment.payment_link"
@@ -145,15 +242,12 @@ const money = (cents: number) => formatMoney(cents, props.invoice.currency);
                 >
                     {{ payment.instructions }}
                 </p>
-                <p
-                    v-if="!payment.payment_link && !payment.instructions"
-                    class="text-sm"
-                >
+                <p v-if="!hasOtherWays && !online.length" class="text-sm">
                     Contact {{ agency.name }} for payment details.
                 </p>
-                <p class="text-xs text-slate-500">
-                    Please quote {{ invoice.number }}. You pay {{ agency.name }}
-                    directly.
+                <p v-if="hasOtherWays" class="text-xs text-slate-500">
+                    Paying another way? Please quote {{ invoice.number }}. You
+                    pay {{ agency.name }} directly.
                 </p>
             </div>
 

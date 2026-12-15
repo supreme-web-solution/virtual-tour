@@ -16,7 +16,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     $this->owner = User::factory()->withWorkspace()->create();
     $this->workspace = $this->owner->currentWorkspace;
-    $this->workspace->forceFill(['channel_slug' => 'elite-tours', 'agency_profile' => ['currency' => 'NGN', 'markets' => ['hotels']]])->save();
+    $this->workspace->forceFill(['channel_slug' => 'elite-tours', 'agency_profile' => ['currency' => 'GBP', 'markets' => ['hotels']]])->save();
     $this->editor = User::factory()->create();
     $this->workspace->addMember($this->editor, WorkspaceRole::Editor);
     $this->editor->switchWorkspace($this->workspace);
@@ -28,7 +28,7 @@ function packageData(array $overrides = []): array
         'name' => 'Professional tour',
         'description' => 'Up to 20 scenes with a floor plan.',
         'price' => 1500.5,
-        'currency' => 'NGN',
+        'currency' => 'GBP',
         'billing' => 'one_off',
         'scenes' => 20,
         'includes_hotspots' => true,
@@ -68,7 +68,7 @@ test('owners create, edit, reorder and delete packages, and prices are stored in
     $this->actingAs($this->owner)->get(route('packages.index'))
         ->assertInertia(fn (Assert $page) => $page->component('packages/Index')
             ->where('packages.0.name', 'Starter')
-            ->where('currency', 'NGN'));
+            ->where('currency', 'GBP'));
 
     $this->actingAs($this->owner)->put(route('packages.update', $professional), packageData(['price' => 900]));
     expect($professional->fresh()->price_cents)->toBe(90000);
@@ -169,13 +169,13 @@ test('viewers can see prospects but not change them', function () {
 });
 
 test('a CSV import maps columns by heading, guesses categories and skips duplicates', function () {
-    Prospect::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Grand Hotel', 'phone' => '+234 1']);
+    Prospect::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Grand Hotel', 'phone' => '+1 512 1']);
 
     $csv = "Business Name,Phone,Website,Category,Rating,Reviews,City,Favourite colour\n".
-        "Grand Hotel,+234 1,,Hotel,4.5,120,Lagos,Blue\n".
-        "Sunny Realtors,+234 2,sunny.test,Real Estate Agency,4.8,\"1,204\",Abuja,Green\n".
-        ",+234 3,,,,,,\n".
-        "Bistro Nine,,,Restaurant,9,,Lagos,Red\n";
+        "Grand Hotel,+1 512 1,,Hotel,4.5,120,Austin,Blue\n".
+        "Sunny Realtors,+1 512 2,sunny.test,Real Estate Agency,4.8,\"1,204\",Dallas,Green\n".
+        ",+1 512 3,,,,,,\n".
+        "Bistro Nine,,,Restaurant,9,,Austin,Red\n";
     $file = UploadedFile::fake()->createWithContent('prospects.csv', $csv);
 
     $this->actingAs($this->editor)->post(route('prospects.import'), ['file' => $file])->assertSessionHasNoErrors();

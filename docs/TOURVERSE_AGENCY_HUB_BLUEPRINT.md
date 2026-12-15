@@ -156,7 +156,7 @@ Search for prospective clients using Google Maps/Places or another compliant bus
 | Virtual tour status              | Unknown / verified available / verified absent |
 | Business size                    | Where reliable data exists                     |
 
-Example: _Hotels in Lagos, no verified virtual tour, has a website, more than 20 reviews._
+Example: _Hotels in Austin, no verified virtual tour, has a website, more than 20 reviews._
 
 ### 3.2 Prospect database
 

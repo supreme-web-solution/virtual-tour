@@ -3,8 +3,10 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     Columns3,
     Download,
+    Eye,
     Loader2,
     Plus,
+    Radar,
     Search,
     Star,
     Target as HeaderIcon,
@@ -15,6 +17,7 @@ import {
 import { computed, ref, watch } from 'vue';
 import ProspectFields from '@/components/crm/ProspectFields.vue';
 import type { ProspectFieldValues } from '@/components/crm/ProspectFields.vue';
+import ProspectingSteps from '@/components/crm/ProspectingSteps.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
@@ -37,6 +40,7 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { formatMoney } from '@/lib/format';
+import discoverRoutes from '@/routes/discover';
 import pipelineRoutes from '@/routes/pipeline';
 import prospectRoutes from '@/routes/prospects';
 import type { Option, Paginated } from '@/types';
@@ -203,6 +207,13 @@ function toggle(id: string): void {
 const bulkStage = ref('');
 const bulkAssignee = ref('');
 const confirmDelete = ref(false);
+/** Set when deleting from a row; otherwise the ticked ones are deleted. */
+const deleting = ref<Prospect | null>(null);
+
+function askDelete(item: Prospect | null = null): void {
+    deleting.value = item;
+    confirmDelete.value = true;
+}
 const bulkBusy = ref(false);
 
 function bulk(
@@ -339,20 +350,34 @@ const exportUrl = computed(() =>
                 <Button v-if="total" variant="outline" as-child>
                     <a :href="exportUrl"><Download /> Export</a>
                 </Button>
-                <Button v-if="canEdit" @click="openNew"
+                <Button v-if="canEdit" variant="outline" @click="openNew"
                     ><Plus /> Add prospect</Button
                 >
+                <Button as-child>
+                    <Link :href="discoverRoutes.index()"
+                        ><Radar /> Find businesses</Link
+                    >
+                </Button>
             </div>
         </PageHeader>
+
+        <ProspectingSteps current="prospects" />
 
         <EmptyState
             v-if="!total"
             :icon="HeaderIcon"
             title="Build your prospect list"
-            description="Add the businesses you want to win, import a CSV from a spreadsheet or directory, or turn website enquiries into prospects."
+            description="Search for businesses near you, or add the ones you already know by hand or from a spreadsheet."
         >
             <div v-if="canEdit" class="flex flex-wrap justify-center gap-2">
-                <Button @click="openNew"><Plus /> Add a prospect</Button>
+                <Button as-child>
+                    <Link :href="discoverRoutes.index()"
+                        ><Radar /> Find businesses</Link
+                    >
+                </Button>
+                <Button variant="outline" @click="openNew"
+                    ><Plus /> Add a prospect</Button
+                >
                 <Button variant="outline" @click="importOpen = true"
                     ><Upload /> Import CSV</Button
                 >
@@ -473,7 +498,7 @@ const exportUrl = computed(() =>
                     size="sm"
                     class="text-destructive"
                     :disabled="bulkBusy"
-                    @click="confirmDelete = true"
+                    @click="askDelete()"
                     ><Trash2 /> Delete</Button
                 >
                 <Button
@@ -513,6 +538,9 @@ const exportUrl = computed(() =>
                             <th class="px-3 py-2.5 text-right font-medium">
                                 Value
                             </th>
+                            <th class="px-3 py-2.5 text-right font-medium">
+                                Actions
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -536,9 +564,14 @@ const exportUrl = computed(() =>
                                 />
                             </td>
                             <td class="max-w-[16rem] px-3 py-2.5">
-                                <p class="truncate font-medium">
+                                <Link
+                                    :href="prospectRoutes.show(item.id)"
+                                    class="block truncate font-medium hover:text-sky-600 hover:underline dark:hover:text-sky-400"
+                                    :title="`View ${item.name}`"
+                                    @click.stop
+                                >
                                     {{ item.name }}
-                                </p>
+                                </Link>
                                 <p
                                     class="truncate text-xs text-muted-foreground"
                                 >
@@ -600,29 +633,21 @@ const exportUrl = computed(() =>
                                 }}
                             </td>
                             <td class="px-3 py-2.5" @click.stop>
-                                <select
-                                    :value="item.stage"
+                                <NativeSelect
+                                    :model-value="item.stage"
+                                    :options="options.stages"
                                     :disabled="!canEdit"
-                                    class="cursor-pointer rounded-full border-0 px-2.5 py-1 text-xs font-medium outline-none"
-                                    :class="stageTone[item.stage]"
+                                    class="w-36"
+                                    :trigger-class="[
+                                        'cursor-pointer rounded-full border-transparent px-3 text-xs font-medium shadow-none data-[size=default]:h-7 dark:border-transparent dark:bg-current/10 dark:hover:bg-current/20',
+                                        stageTone[item.stage],
+                                    ]"
                                     :aria-label="`Stage of ${item.name}`"
-                                    @change="
-                                        setStage(
-                                            item,
-                                            ($event.target as HTMLSelectElement)
-                                                .value,
-                                        )
+                                    @update:model-value="
+                                        (value) =>
+                                            value && setStage(item, value)
                                     "
-                                >
-                                    <option
-                                        v-for="stage in options.stages"
-                                        :key="stage.value"
-                                        :value="stage.value"
-                                        class="bg-background text-foreground"
-                                    >
-                                        {{ stage.label }}
-                                    </option>
-                                </select>
+                                />
                             </td>
                             <td
                                 class="max-w-[9rem] truncate px-3 py-2.5 text-muted-foreground"
@@ -641,10 +666,37 @@ const exportUrl = computed(() =>
                                         : '—'
                                 }}
                             </td>
+                            <td
+                                class="cursor-default px-3 py-2.5 text-right whitespace-nowrap"
+                                @click.stop
+                            >
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    as-child
+                                    title="View details"
+                                >
+                                    <Link
+                                        :href="prospectRoutes.show(item.id)"
+                                        :aria-label="`View ${item.name}`"
+                                        ><Eye
+                                    /></Link>
+                                </Button>
+                                <Button
+                                    v-if="canEdit"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                    title="Delete"
+                                    :aria-label="`Delete ${item.name}`"
+                                    @click="askDelete(item)"
+                                    ><Trash2
+                                /></Button>
+                            </td>
                         </tr>
                         <tr v-if="!prospects.data.length">
                             <td
-                                colspan="8"
+                                colspan="9"
                                 class="px-3 py-12 text-center text-muted-foreground"
                             >
                                 No prospects match these filters.
@@ -733,9 +785,13 @@ const exportUrl = computed(() =>
         <Dialog v-model:open="confirmDelete">
             <DialogContent class="sm:max-w-sm">
                 <DialogHeader>
-                    <DialogTitle
-                        >Delete {{ selected.length }} prospects?</DialogTitle
-                    >
+                    <DialogTitle>{{
+                        deleting
+                            ? `Delete ${deleting.name}?`
+                            : selected.length === 1
+                              ? 'Delete 1 prospect?'
+                              : `Delete ${selected.length} prospects?`
+                    }}</DialogTitle>
                     <DialogDescription
                         >Their details and notes are removed. Clients made from
                         them are kept. This can't be undone.</DialogDescription
@@ -748,7 +804,13 @@ const exportUrl = computed(() =>
                     <Button
                         variant="destructive"
                         :disabled="bulkBusy"
-                        @click="bulk('delete')"
+                        @click="
+                            bulk(
+                                'delete',
+                                {},
+                                deleting ? [deleting.id] : selected,
+                            )
+                        "
                         >Delete</Button
                     >
                 </DialogFooter>

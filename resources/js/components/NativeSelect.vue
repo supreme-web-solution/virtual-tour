@@ -28,6 +28,8 @@ const props = defineProps<{
     /** Show a search box; by default only when there are many options. */
     searchable?: boolean;
     class?: HTMLAttributes['class'];
+    /** Restyles the closed box, e.g. into a small coloured pill. */
+    triggerClass?: HTMLAttributes['class'];
 }>();
 
 /** Long lists are filtered, and only this many matches are drawn at once. */
@@ -50,6 +52,14 @@ const matches = computed(() => {
           );
 });
 const shown = computed(() => matches.value.slice(0, MAX_SHOWN));
+
+/** Kept here so searching the list never blanks what is already chosen. */
+const chosenLabel = computed(
+    () =>
+        props.options.find(
+            (option) => String(option.value) === String(model.value),
+        )?.label,
+);
 
 function onOpen(open: boolean): void {
     query.value = '';
@@ -79,12 +89,19 @@ const selected = computed({
         <Select v-model="selected" :disabled="disabled" @update:open="onOpen">
             <SelectTrigger
                 v-bind="$attrs"
-                class="h-9 w-full min-w-0 overflow-hidden rounded-lg bg-card shadow-xs transition-colors hover:border-foreground/30 data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/30"
+                :class="
+                    cn(
+                        'h-9 w-full min-w-0 overflow-hidden rounded-lg bg-card shadow-xs transition-colors hover:border-foreground/30 data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/30',
+                        props.triggerClass,
+                    )
+                "
             >
-                <SelectValue :placeholder="placeholder" />
+                <SelectValue :placeholder="placeholder">{{
+                    chosenLabel ?? placeholder
+                }}</SelectValue>
             </SelectTrigger>
             <SelectContent
-                class="max-h-72 max-w-[min(28rem,calc(100vw-2rem))] rounded-xl border bg-popover p-0 shadow-xl"
+                class="max-h-80 max-w-[min(28rem,calc(100vw-2rem))] rounded-xl border bg-popover p-0 shadow-xl"
             >
                 <div
                     v-if="showSearch"

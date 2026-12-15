@@ -20,7 +20,7 @@ class PropertyImportFactory extends Factory
     {
         return [
             'workspace_id' => Workspace::factory(),
-            'url' => 'https://listings.example.com/homes/lekki-villa',
+            'url' => 'https://listings.example.com/homes/maple-villa',
             'source_host' => 'listings.example.com',
             'status' => 'queued',
         ];
@@ -33,19 +33,19 @@ class PropertyImportFactory extends Factory
     {
         return $this->state(fn (): array => [
             'status' => 'ready',
-            'page_title' => 'Lekki Garden Villa',
+            'page_title' => 'Maple Garden Villa',
             'details' => [
-                'name' => 'Lekki Garden Villa',
+                'name' => 'Maple Garden Villa',
                 'property_type' => 'villa',
                 'description' => 'A four-bedroom villa with a garden and pool.',
-                'city' => 'Lagos',
-                'country' => 'Nigeria',
+                'city' => 'Austin',
+                'country' => 'United States',
                 'bedrooms' => 4,
                 'bathrooms' => 4.5,
                 'area' => 450,
                 'area_unit' => 'sqm',
                 'price' => 250000000,
-                'currency' => 'NGN',
+                'currency' => 'USD',
             ],
             'images' => [
                 ['url' => 'https://cdn.example.com/photos/living.jpg', 'alt' => 'Living room'],

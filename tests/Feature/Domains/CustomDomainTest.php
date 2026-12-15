@@ -198,7 +198,7 @@ test('certificates are only allowed for verified domains', function () {
 
 test('white-label replaces the platform name on public pages', function () {
     $this->actingAs($this->owner)
-        ->patch(route('brand.update'), ['display_name' => 'Lagos Luxe Homes', 'primary_color' => '#0f766e', 'website' => 'https://lagosluxe.com'])
+        ->patch(route('brand.update'), ['display_name' => 'Austin Luxe Homes', 'primary_color' => '#0f766e', 'website' => 'https://austinluxe.com'])
         ->assertSessionHasNoErrors();
 
     domainPlan(['remove_branding' => false]);
@@ -208,8 +208,8 @@ test('white-label replaces the platform name on public pages', function () {
     domainPlan(['remove_branding' => true]);
     $response = $this->get(route('tours.public', ['publicId' => $this->tour->public_id]));
 
-    $response->assertInertia(fn (Assert $page) => $page->where('siteName', 'Lagos Luxe Homes'));
-    expect($response->getContent())->toContain('<meta property="og:site_name" content="Lagos Luxe Homes">');
+    $response->assertInertia(fn (Assert $page) => $page->where('siteName', 'Austin Luxe Homes'));
+    expect($response->getContent())->toContain('<meta property="og:site_name" content="Austin Luxe Homes">');
 });
 
 test('the workspace logo is the default logo for tours and videos', function () {

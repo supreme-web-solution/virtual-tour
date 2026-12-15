@@ -9,6 +9,7 @@ export type InvoiceRow = {
     due_on: string;
     sent_at: string | null;
     paid_at: string | null;
+    paid_method: string | null;
     description: string;
     url: string;
 };
@@ -31,6 +32,20 @@ export type PaymentSettings = {
     send_reminders: boolean;
     suspend_unpaid: boolean;
     grace_days: number;
+};
+
+export type PaymentProviderCard = {
+    value: string;
+    label: string;
+    best_for: string;
+    keys_url: string;
+    fields: { name: string; label: string; placeholder: string }[];
+    works_with_currency: boolean;
+    connected: boolean;
+    enabled: boolean;
+    test_mode: boolean;
+    hint: string | null;
+    webhook_url: string | null;
 };
 
 export type TourOption = Option & { client: string | null };

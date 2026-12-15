@@ -548,7 +548,7 @@ const label = (value: string): string => value.replace('_', ' ');
                                     id="video-title"
                                     v-model="form.title"
                                     maxlength="160"
-                                    placeholder="e.g. Lekki Villa teaser"
+                                    placeholder="e.g. Maple Villa teaser"
                                 />
                                 <InputError :message="form.errors.title" />
                             </div>

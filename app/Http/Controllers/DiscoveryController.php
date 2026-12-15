@@ -41,7 +41,8 @@ class DiscoveryController extends Controller
         return Inertia::render('discover/Index', [
             'searches' => $searches->map(fn (ProspectSearch $search): array => [
                 'id' => $search->ulid,
-                'label' => $this->discovery->queryText($search),
+                'what' => $this->discovery->keyword($search),
+                'where' => $search->location,
                 'status' => $search->status,
                 'results_count' => $search->results_count,
                 'added_count' => $search->added_count,
@@ -50,11 +51,24 @@ class DiscoveryController extends Controller
             ])->values(),
             'selected' => $selected ? [
                 'id' => $selected->ulid,
-                'label' => $this->discovery->queryText($selected),
+                'what' => $this->discovery->keyword($selected),
+                'where' => $selected->location,
+                'criteria' => [
+                    'terms' => array_column($this->discovery->terms($selected), 'keyword'),
+                    'location' => $selected->location,
+                    'max_results' => (int) ($selected->filters['max_results'] ?? 20),
+                    'min_rating' => $selected->filters['min_rating'] ?? null,
+                    'min_reviews' => $selected->filters['min_reviews'] ?? null,
+                    'website' => $selected->filters['website'] ?? 'any',
+                ],
                 'status' => $selected->status,
                 'error' => $selected->error,
                 'results' => $selected->results ?? [],
                 'existing' => $this->discovery->existingPlaceIds($selected),
+                'progress' => [
+                    'step' => (int) ($selected->filters['step'] ?? 0),
+                    'terms' => array_column($this->discovery->terms($selected), 'keyword'),
+                ],
                 'completed_at' => $selected->completed_at?->toIso8601String(),
             ] : null,
             'categories' => array_values(array_filter(AgencyMarket::options(), fn (array $option): bool => $option['value'] !== AgencyMarket::Other->value)),
@@ -76,8 +90,11 @@ class DiscoveryController extends Controller
         [$user, $workspace] = $this->workspaceContext($request, 'edit');
 
         $data = $request->validate([
-            'category' => ['nullable', 'required_without:keyword', Rule::enum(AgencyMarket::class)],
+            'category' => ['nullable', 'required_without_all:keyword,terms', Rule::enum(AgencyMarket::class)],
             'keyword' => ['nullable', 'string', 'max:120'],
+            'terms' => ['nullable', 'array', 'max:'.ProspectDiscovery::MAX_TERMS],
+            'terms.*.keyword' => ['required', 'string', 'max:100', 'distinct'],
+            'terms.*.category' => ['nullable', Rule::enum(AgencyMarket::class)],
             'location' => ['required', 'string', 'min:2', 'max:160'],
             'max_results' => ['required', 'integer', Rule::in(ProspectDiscovery::RESULT_SIZES)],
             'min_rating' => ['nullable', 'numeric', Rule::in(ProspectDiscovery::RATINGS)],
@@ -85,9 +102,17 @@ class DiscoveryController extends Controller
             'website' => ['required', Rule::in(ProspectDiscovery::WEBSITE_FILTERS)],
         ]);
 
+        $terms = array_values(array_map(fn (array $term): array => [
+            'keyword' => trim($term['keyword']),
+            'category' => $term['category'] ?? null,
+        ], $data['terms'] ?? []));
+        $categories = array_unique(array_column($terms, 'category'));
+
         $search = $this->discovery->start($workspace, $user, [
-            'category' => $data['category'] ?? null,
-            'keyword' => isset($data['keyword']) ? trim($data['keyword']) : null,
+            // With several kinds, only a market they all share describes the search.
+            'category' => $terms ? (count($categories) === 1 ? $categories[0] : null) : ($data['category'] ?? null),
+            'keyword' => $terms ? $terms[0]['keyword'] : (isset($data['keyword']) ? trim($data['keyword']) : null),
+            ...($terms ? ['terms' => $terms] : []),
             'location' => trim($data['location']),
             'max_results' => (int) $data['max_results'],
             'min_rating' => isset($data['min_rating']) ? (float) $data['min_rating'] : null,
