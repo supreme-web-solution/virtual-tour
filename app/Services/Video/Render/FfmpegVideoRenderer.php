@@ -3,6 +3,7 @@
 namespace App\Services\Video\Render;
 
 use App\Contracts\Video\VideoRenderer;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -37,8 +38,18 @@ class FfmpegVideoRenderer implements VideoRenderer
             $process = new Process([$this->binary($binary), '-hide_banner', '-version']);
             $process->setTimeout(10)->run();
 
+            if (! $process->isSuccessful()) {
+                Log::warning('FFmpeg did not start.', [
+                    'binary' => $this->binary($binary),
+                    'exit_code' => $process->getExitCode(),
+                    'error' => mb_substr(trim($process->getErrorOutput()), 0, 500),
+                ]);
+            }
+
             return $process->isSuccessful();
-        } catch (\Throwable) {
+        } catch (\Throwable $exception) {
+            Log::warning('FFmpeg could not be run.', ['binary' => $this->binary($binary), 'error' => $exception->getMessage()]);
+
             return false;
         }
     }
@@ -319,7 +330,15 @@ class FfmpegVideoRenderer implements VideoRenderer
 
     protected function binary(string $key): string
     {
-        return (string) config("services.ffmpeg.{$key}", 'ffmpeg');
+        $path = (string) config("services.ffmpeg.{$key}");
+
+        // An empty value, or a Windows path copied onto a Linux server, must
+        // not hide the default.
+        if ($path === '' || (PHP_OS_FAMILY !== 'Windows' && preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1)) {
+            return 'ffmpeg';
+        }
+
+        return $path;
     }
 
     protected function number(float $value): string

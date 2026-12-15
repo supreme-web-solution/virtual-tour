@@ -56,7 +56,11 @@ class VideoAssemblyService
             File::deleteDirectory($directory);
         } catch (Throwable $exception) {
             // The folder is kept for debugging and removed by `videos:clean-renders`.
-            $this->fail($project, $export, $exception->getMessage());
+            // Our own messages are written for people; anything else is a
+            // technical error that stays in the log.
+            $this->fail($project, $export, $exception instanceof RuntimeException
+                ? $exception->getMessage()
+                : 'Something went wrong while putting the video together.');
 
             throw $exception;
         }
