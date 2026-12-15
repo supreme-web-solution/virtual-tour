@@ -2,9 +2,6 @@
 
 namespace App\Services\Payments;
 
-use App\Models\InvoicePayment;
-use App\Models\PaymentAccount;
-
 class StripeGateway extends Gateway
 {
     protected const URL = 'https://api.stripe.com/v1';
@@ -28,19 +25,19 @@ class StripeGateway extends Gateway
         return $credentials;
     }
 
-    public function start(InvoicePayment $payment, PaymentAccount $account, Checkout $checkout): array
+    public function start(Charge $charge, array $credentials, Checkout $checkout): array
     {
-        $response = $this->send(fn ($http) => $http->withToken($account->credential('secret_key'))->asForm()->post(self::URL.'/checkout/sessions', [
+        $response = $this->send(fn ($http) => $http->withToken($credentials['secret_key'] ?? '')->asForm()->post(self::URL.'/checkout/sessions', [
             'mode' => 'payment',
             'success_url' => $checkout->returnUrl,
             'cancel_url' => $checkout->cancelUrl,
-            'client_reference_id' => $payment->reference,
+            'client_reference_id' => $charge->reference,
             'customer_email' => $checkout->customerEmail,
             'line_items' => [[
                 'quantity' => 1,
                 'price_data' => [
-                    'currency' => strtolower($payment->currency),
-                    'unit_amount' => $payment->amount_cents,
+                    'currency' => strtolower($charge->currency),
+                    'unit_amount' => $charge->amountCents,
                     'product_data' => ['name' => $checkout->title],
                 ],
             ]],
@@ -53,9 +50,9 @@ class StripeGateway extends Gateway
         return ['url' => (string) $response->json('url'), 'external_id' => (string) $response->json('id')];
     }
 
-    public function check(InvoicePayment $payment, PaymentAccount $account): PaymentState
+    public function check(Charge $charge, array $credentials): PaymentState
     {
-        $response = $this->send(fn ($http) => $http->withToken($account->credential('secret_key'))->get(self::URL.'/checkout/sessions/'.rawurlencode((string) $payment->external_id)));
+        $response = $this->send(fn ($http) => $http->withToken($credentials['secret_key'] ?? '')->get(self::URL.'/checkout/sessions/'.rawurlencode((string) $charge->externalId)));
 
         if ($response->failed()) {
             return PaymentState::pending();

@@ -82,7 +82,7 @@ class OnlinePayments
             'status' => 'pending',
         ]);
 
-        $started = $account->provider->gateway()->start($payment, $account, new Checkout(
+        $started = $account->provider->gateway()->start(Charge::of($payment), $account->credentials, new Checkout(
             title: __('Invoice :number — :agency', ['number' => $invoice->number, 'agency' => $invoice->workspace->brandName()]),
             customerEmail: $invoice->client->email ?: $invoice->workspace->owner->email,
             returnUrl: route('invoices.public.return', [$invoice->token, $payment->reference]),
@@ -109,7 +109,7 @@ class OnlinePayments
         }
 
         try {
-            $state = $payment->provider->gateway()->check($payment, $account);
+            $state = $payment->provider->gateway()->check(Charge::of($payment), $account->credentials);
         } catch (PaymentException) {
             return 'pending';
         }

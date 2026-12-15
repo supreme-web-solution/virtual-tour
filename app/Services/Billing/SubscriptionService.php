@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\PaymentProvider;
 use App\Enums\SubscriptionStatus;
 use App\Models\Plan;
 use App\Models\Subscription;
@@ -14,9 +15,10 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Plan assignment and renewal. Checkout is not built yet: an admin assigns
- * plans ("manual" provider) and every workspace starts on the default plan.
- * A payment provider can later create subscriptions through assign().
+ * Plan assignment and renewal. An admin can assign plans by hand ("manual"
+ * provider, renewing by itself), agencies can pay for one month at a time
+ * through PlanCheckout (those do not renew by themselves), and every workspace
+ * starts on the default plan.
  */
 class SubscriptionService
 {
@@ -52,8 +54,9 @@ class SubscriptionService
         ?CarbonInterface $periodEnd = null,
         ?string $notes = null,
         string $provider = 'manual',
+        bool $autoRenew = true,
     ): Subscription {
-        $subscription = DB::transaction(function () use ($workspace, $plan, $by, $status, $periodEnd, $notes, $provider): Subscription {
+        $subscription = DB::transaction(function () use ($workspace, $plan, $by, $status, $periodEnd, $notes, $provider, $autoRenew): Subscription {
             $workspace->subscriptions()->current()->lockForUpdate()->get()
                 ->each(fn (Subscription $old) => $old->update([
                     'status' => SubscriptionStatus::Cancelled,
@@ -70,7 +73,7 @@ class SubscriptionService
                 'provider' => $provider,
                 'current_period_start' => $start,
                 'current_period_end' => $end,
-                'auto_renew' => true,
+                'auto_renew' => $autoRenew,
                 'assigned_by' => $by?->id,
                 'notes' => $notes,
             ]);
@@ -107,11 +110,24 @@ class SubscriptionService
      * Roll every due subscription into its next period (granting that
      * period's credits once), and give plan-less workspaces the default plan.
      *
-     * @return array{renewed: int, started: int}
+     * Months paid for online that have run out end here: the workspace goes
+     * back to the default plan until it pays again.
+     *
+     * @return array{renewed: int, started: int, ended: int}
      */
     public function renewDue(): array
     {
         $renewed = 0;
+        $ended = 0;
+
+        Subscription::current()
+            ->where('auto_renew', false)
+            ->whereIn('provider', array_column(PaymentProvider::cases(), 'value'))
+            ->where('current_period_end', '<=', now())
+            ->each(function (Subscription $subscription) use (&$ended): void {
+                $this->cancel($subscription, null);
+                $ended++;
+            });
 
         Subscription::current()
             ->where('auto_renew', true)
@@ -154,7 +170,7 @@ class SubscriptionService
 
         $this->entitlements->forget();
 
-        return ['renewed' => $renewed, 'started' => $started];
+        return ['renewed' => $renewed, 'started' => $started, 'ended' => $ended];
     }
 
     protected function startPeriod(Subscription $subscription, CarbonInterface $start, CarbonInterface $end): SubscriptionPeriod

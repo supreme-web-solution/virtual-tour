@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ChartColumn, Loader2, Mail, Music, Send } from '@lucide/vue';
 import PanelSection from '@/components/tour/PanelSection.vue';
-import StreetViewSection from '@/components/tour/StreetViewSection.vue';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { reactive, ref, watch } from 'vue';
@@ -247,8 +246,6 @@ function saveLead(key: string, value: string, current: string): void {
                 </div>
             </template>
         </PanelSection>
-
-        <StreetViewSection :tour-id="tour.id" :can-edit="canEdit" />
 
         <PanelSection
             title="Visitor analytics"

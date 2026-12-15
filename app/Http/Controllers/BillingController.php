@@ -3,22 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Entitlement;
+use App\Enums\PaymentProvider;
 use App\Models\CreditTransaction;
 use App\Models\Plan;
+use App\Models\PlanPayment;
 use App\Models\User;
 use App\Services\Billing\EntitlementService;
+use App\Services\Billing\PlanCheckout;
 use App\Services\Credits\CreditService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Plan, usage and credits for the current workspace. Checkout is not built
- * yet, so changing plan is done by contacting the platform team.
+ * Plan, usage and credits for the current workspace. Changing plan is done by
+ * card when plan checkout is switched on, otherwise by contacting the platform team.
  */
 class BillingController extends Controller
 {
-    public function index(Request $request, EntitlementService $entitlements, CreditService $credits): Response
+    public function index(Request $request, EntitlementService $entitlements, CreditService $credits, PlanCheckout $checkout): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -28,6 +31,7 @@ class BillingController extends Controller
         $subscription = $workspace->currentSubscription;
         $wallet = $credits->wallet($workspace->id);
         $current = $entitlements->plan($workspace->id);
+        $providers = $checkout->enabled() ? $checkout->providers() : [];
 
         return Inertia::render('billing/Index', [
             'summary' => $entitlements->summary($workspace->id),
@@ -36,6 +40,20 @@ class BillingController extends Controller
                 'status_label' => $subscription->status->label(),
                 'current_period_end' => $subscription->current_period_end?->toIso8601String(),
                 'auto_renew' => $subscription->auto_renew,
+                'paid_online' => PaymentProvider::tryFrom($subscription->provider) !== null,
+            ],
+            'cancelled' => $request->query('payment') === 'cancelled',
+            'checkout' => [
+                'providers' => array_map(fn (PaymentProvider $provider): array => ['value' => $provider->value, 'label' => $provider->label()], $providers),
+                'payments' => PlanPayment::where('workspace_id', $workspace->id)->where('status', 'paid')->with('plan')->latest('paid_at')->limit(10)->get()
+                    ->map(fn (PlanPayment $payment): array => [
+                        'id' => $payment->id,
+                        'plan' => $payment->plan->name,
+                        'amount_cents' => (int) $payment->amount_cents,
+                        'currency' => $payment->currency,
+                        'provider' => $payment->provider->label(),
+                        'paid_at' => $payment->paid_at?->toIso8601String(),
+                    ])->values(),
             ],
             'credits' => [
                 'balance' => $wallet->balance,
@@ -62,6 +80,10 @@ class BillingController extends Controller
                     'price_monthly' => $plan->price_monthly,
                     'currency' => $plan->currency,
                     'is_current' => $current?->is($plan) ?? false,
+                    'pay_with' => array_values(array_map(
+                        fn (PaymentProvider $provider): string => $provider->value,
+                        array_filter($providers, fn (PaymentProvider $provider): bool => $checkout->canBuy($plan, $provider)),
+                    )),
                     'limits' => array_map(fn (Entitlement $entitlement): array => [
                         'key' => $entitlement->value,
                         'label' => $entitlement->label(),

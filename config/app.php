@@ -16,6 +16,13 @@ return [
     'name' => env('APP_NAME', 'Tourverse'),
 
     /*
+    | Where people can write about their account or data (shown in the legal pages).
+    | Falls back to the address emails are sent from.
+    */
+
+    'support_email' => env('SUPPORT_EMAIL'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

@@ -65,13 +65,6 @@ return [
         'base_url' => env('MINDCASE_BASE_URL', 'https://api.mindcase.co/v1'),
     ],
 
-    // Google OAuth client, used to publish tours to Street View.
-    'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID'),
-        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'min_panorama_width' => 3840,
-    ],
-
     // Cloudflare for SaaS: certificates and routing for customers' custom domains.
     'cloudflare' => [
         'api_token' => env('CLOUDFLARE_API_TOKEN'),
@@ -84,6 +77,15 @@ return [
     'ffmpeg' => [
         'ffmpeg_path' => env('FFMPEG_PATH', 'ffmpeg'),
         'temp_path' => env('VIDEO_TEMP_PATH'),
+    ],
+
+    // Tourverse's own account, used when agencies pay for a plan (not the agencies' accounts).
+    'plan_payments' => [
+        'stripe' => ['secret_key' => env('PLAN_STRIPE_SECRET_KEY')],
+        'paypal' => [
+            'client_id' => env('PLAN_PAYPAL_CLIENT_ID'),
+            'client_secret' => env('PLAN_PAYPAL_CLIENT_SECRET'),
+        ],
     ],
 
     'slack' => [

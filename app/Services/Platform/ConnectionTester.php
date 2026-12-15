@@ -2,6 +2,9 @@
 
 namespace App\Services\Platform;
 
+use App\Enums\PaymentProvider;
+use App\Services\Billing\PlanCheckout;
+use App\Services\Payments\PaymentException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -41,11 +44,44 @@ class ConnectionTester
                 'cloudflare' => $this->check($this->http()->withToken((string) config('services.cloudflare.api_token'))
                     ->get('https://api.cloudflare.com/client/v4/zones/'.rawurlencode((string) config('services.cloudflare.zone_id')))),
                 'resend' => $this->resend(),
+                'plan_payments' => $this->planPayments(),
                 default => $this->result(false, __('This one cannot be tested.')),
             };
         } catch (ConnectionException) {
             return $this->result(false, __('Could not reach the service. Try again in a moment.'));
         }
+    }
+
+    /**
+     * Each saved provider is asked whether its keys work; nothing is charged or created.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    protected function planPayments(): array
+    {
+        $checkout = app(PlanCheckout::class);
+        $providers = $checkout->providers();
+
+        if ($providers === []) {
+            return $this->result(false, __('Add a Stripe key or PayPal keys and save first.'));
+        }
+
+        $messages = [];
+        $ok = true;
+
+        foreach ($providers as $provider) {
+            try {
+                $provider->gateway()->verify($provider === PaymentProvider::Stripe
+                    ? $checkout->credentials($provider)
+                    : array_intersect_key($checkout->credentials($provider), array_flip(['client_id', 'client_secret'])));
+                $messages[] = __(':provider keys are accepted.', ['provider' => $provider->label()]);
+            } catch (PaymentException $exception) {
+                $ok = false;
+                $messages[] = $exception->getMessage();
+            }
+        }
+
+        return $this->result($ok, implode(' ', $messages));
     }
 
     /**

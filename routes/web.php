@@ -7,6 +7,7 @@ use App\Http\Controllers\AI\PhotoAnalysisController;
 use App\Http\Controllers\AI\PhotoPanoramaController;
 use App\Http\Controllers\AI\ScenePlanController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\BillingCheckoutController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\ChannelController;
@@ -16,10 +17,10 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CrmActivityController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscoveryController;
-use App\Http\Controllers\GoogleConnectionController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\MediaAssetController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OutreachController;
@@ -45,7 +46,6 @@ use App\Http\Controllers\TourHotspotController;
 use App\Http\Controllers\TourLeadTestController;
 use App\Http\Controllers\TourPublishController;
 use App\Http\Controllers\TourSceneController;
-use App\Http\Controllers\TourStreetViewController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\Videos\PublicVideoController;
 use App\Http\Controllers\Videos\VideoActionController;
@@ -60,6 +60,10 @@ use Illuminate\Support\Facades\Route;
 
 // No landing page: visitors go to the login page, signed-in users to the dashboard.
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('home');
+
+// Public legal pages, linked from sign-up.
+Route::get('terms', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
 
 Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -167,6 +171,8 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::delete('leads/{lead}', [AnalyticsController::class, 'destroyLead'])->name('leads.destroy');
 
     Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
+    Route::post('billing/checkout', [BillingCheckoutController::class, 'store'])->middleware('throttle:10,1')->name('billing.checkout');
+    Route::get('billing/return/{reference}', [BillingCheckoutController::class, 'return'])->middleware('throttle:30,1')->name('billing.return');
 
     Route::get('brand', [BrandController::class, 'index'])->name('brand.index');
     Route::patch('brand', [BrandController::class, 'update'])->name('brand.update');
@@ -223,12 +229,6 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::delete('tours/{tour}', [VirtualTourController::class, 'destroy'])->name('tours.destroy');
     Route::get('tours/{tour}/preview', [PublicTourController::class, 'preview'])->name('tours.preview');
     Route::post('tours/{tour}/lead-test', TourLeadTestController::class)->middleware('throttle:5,1')->name('tours.lead-test');
-    Route::get('tours/{tour}/street-view', [TourStreetViewController::class, 'show'])->name('tours.street-view.show');
-    Route::post('tours/{tour}/street-view', [TourStreetViewController::class, 'store'])->middleware('throttle:10,1')->name('tours.street-view.store');
-    Route::delete('tours/{tour}/street-view/{scene}', [TourStreetViewController::class, 'destroy'])->name('tours.street-view.destroy');
-    Route::get('integrations/google/connect', [GoogleConnectionController::class, 'connect'])->name('google.connect');
-    Route::get('integrations/google/callback', [GoogleConnectionController::class, 'callback'])->name('google.callback');
-    Route::delete('integrations/google', [GoogleConnectionController::class, 'disconnect'])->name('google.disconnect');
     Route::post('tours/{tour}/publish', [TourPublishController::class, 'store'])->name('tours.publish');
     Route::delete('tours/{tour}/publish', [TourPublishController::class, 'destroy'])->name('tours.unpublish');
 

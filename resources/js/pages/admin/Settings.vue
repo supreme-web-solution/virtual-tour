@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import {
     CircleCheck,
     Coins,
+    CreditCard,
     Mail,
     Plug,
     Send,
@@ -30,10 +31,11 @@ defineOptions({
     },
 });
 
-type Tab = 'services' | 'email' | 'limits';
+type Tab = 'services' | 'email' | 'payments' | 'limits';
 const tabs = [
     { value: 'services' as const, label: 'AI & services', icon: Plug },
     { value: 'email' as const, label: 'Email', icon: Mail },
+    { value: 'payments' as const, label: 'Plan payments', icon: CreditCard },
     { value: 'limits' as const, label: 'Prices & limits', icon: Coins },
 ];
 const tab = ref<Tab>('services');

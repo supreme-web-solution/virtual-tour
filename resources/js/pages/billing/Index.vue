@@ -1,23 +1,39 @@
 <script setup lang="ts">
 import { formatCredits } from '@/lib/credits';
 import { CreditCard as HeaderIcon } from '@lucide/vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
+import { ref } from 'vue';
 import UsageMeters from '@/components/billing/UsageMeters.vue';
+import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { Button } from '@/components/ui/button';
 import { formatEntitlement, formatPlanPrice } from '@/lib/billing';
-import { formatDate, timeAgo } from '@/lib/format';
+import { formatDate, formatMoney, timeAgo } from '@/lib/format';
 import billing from '@/routes/billing';
 import type { EntitlementSummary } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     summary: EntitlementSummary;
     subscription: {
         status: string;
         status_label: string;
         current_period_end: string | null;
         auto_renew: boolean;
+        paid_online: boolean;
     } | null;
+    cancelled: boolean;
+    checkout: {
+        providers: { value: string; label: string }[];
+        payments: {
+            id: number;
+            plan: string;
+            amount_cents: number;
+            currency: string;
+            provider: string;
+            paid_at: string | null;
+        }[];
+    };
     credits: {
         balance: number;
         reserved: number;
@@ -37,6 +53,7 @@ defineProps<{
         price_monthly: number | null;
         currency: string;
         is_current: boolean;
+        pay_with: string[];
         limits: {
             key: string;
             label: string;
@@ -51,6 +68,27 @@ defineOptions({
         breadcrumbs: [{ title: 'Plan & usage', href: billing.index() }],
     },
 });
+
+const paying = ref<string | null>(null);
+const payError = ref<string | null>(null);
+
+/** Opens the provider's payment page for one month of this plan. */
+function pay(plan: string, provider: string): void {
+    paying.value = `${plan}:${provider}`;
+    payError.value = null;
+    router.post(
+        billing.checkout.url(),
+        { plan, provider },
+        {
+            onError: (errors) => (payError.value = errors.plan ?? null),
+            onFinish: () => (paying.value = null),
+        },
+    );
+}
+
+const providerLabel = (value: string): string =>
+    props.checkout.providers.find((item) => item.value === value)?.label ??
+    value;
 
 /** Features a plan does not include are left out, so nobody asks for what is not on offer. */
 function includedLimits<T extends { value: number | boolean | null }>(
@@ -96,7 +134,12 @@ function lowerFirst(label: string): string {
                             / month</template
                         >
                         <template v-if="subscription?.current_period_end">
-                            · credits renew
+                            ·
+                            {{
+                                subscription.paid_online
+                                    ? 'paid until'
+                                    : 'credits renew'
+                            }}
                             {{ formatDate(subscription.current_period_end) }}
                         </template>
                     </p>
@@ -106,6 +149,12 @@ function lowerFirst(label: string): string {
                     class="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
                 >
                     Your payment is past due. Contact us to keep your plan.
+                </p>
+                <p
+                    v-if="cancelled"
+                    class="rounded-md bg-muted p-2 text-sm text-muted-foreground"
+                >
+                    Payment cancelled. You were not charged.
                 </p>
                 <UsageMeters :summary="summary" only-included />
             </section>
@@ -155,6 +204,14 @@ function lowerFirst(label: string): string {
         <section v-if="plans.length" class="space-y-4">
             <div>
                 <h2 class="font-medium">Plans</h2>
+                <p
+                    v-if="checkout.providers.length"
+                    class="text-sm text-muted-foreground"
+                >
+                    Pay by card for one month at a time. Nothing renews by
+                    itself, and switching plan starts a new month today.
+                </p>
+                <InputError :message="payError ?? undefined" />
             </div>
             <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <article
@@ -214,8 +271,56 @@ function lowerFirst(label: string): string {
                             >
                         </li>
                     </ul>
+                    <div
+                        v-if="plan.pay_with.length"
+                        class="mt-auto flex flex-col gap-2 pt-2"
+                    >
+                        <Button
+                            v-for="provider in plan.pay_with"
+                            :key="provider"
+                            :variant="plan.is_current ? 'outline' : 'default'"
+                            :disabled="paying !== null"
+                            @click="pay(plan.id, provider)"
+                        >
+                            {{
+                                plan.is_current && subscription?.paid_online
+                                    ? 'Add a month'
+                                    : plan.is_current
+                                      ? 'Pay for a month'
+                                      : 'Choose this plan'
+                            }}
+                            <template v-if="checkout.providers.length > 1">
+                                · {{ providerLabel(provider) }}</template
+                            >
+                        </Button>
+                    </div>
                 </article>
             </div>
+        </section>
+
+        <section
+            v-if="checkout.payments.length"
+            class="space-y-2 rounded-lg border bg-card p-4 shadow-sm"
+        >
+            <h2 class="font-medium">Payments</h2>
+            <ul class="divide-y text-sm">
+                <li
+                    v-for="item in checkout.payments"
+                    :key="item.id"
+                    class="flex flex-wrap items-center justify-between gap-2 py-2"
+                >
+                    <span
+                        >{{ item.plan }} plan, one month
+                        <span class="text-muted-foreground"
+                            >· {{ item.provider }} ·
+                            {{ formatDate(item.paid_at) }}</span
+                        ></span
+                    >
+                    <span class="tabular-nums">{{
+                        formatMoney(item.amount_cents, item.currency)
+                    }}</span>
+                </li>
+            </ul>
         </section>
     </div>
 </template>

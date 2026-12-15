@@ -18,8 +18,14 @@ return [
 
     'currency' => env('PLANS_CURRENCY', 'USD'),
 
-    // Length of a manually assigned billing period, in months.
+    // Length of a billing period, in months: a manually assigned one, and what one card payment buys.
     'period_months' => 1,
+
+    // Lets agencies pay for a plan by card. Off, plans are assigned by hand.
+    // Also switchable in Admin > Settings once a Stripe or PayPal account is added there.
+    'checkout' => [
+        'enabled' => (bool) env('PLANS_CHECKOUT', false),
+    ],
 
     'unlimited' => [
         'properties' => null,
@@ -37,7 +43,6 @@ return [
         'api_access' => true,
         'unlimited_credits' => false,
         'tracking_scripts' => true,
-        'street_view' => true,
     ],
 
     'defaults' => [
@@ -75,7 +80,7 @@ return [
                 'properties' => 100, 'tours' => 100, 'scenes_per_tour' => 80, 'storage_mb' => 50_000,
                 'team_members' => 10, 'videos_per_month' => 50, 'prospect_searches_per_month' => 150, 'monthly_credits' => 500,
                 'video_studio' => true, 'remove_branding' => true, 'advanced_analytics' => true,
-                'custom_domain' => true, 'api_access' => false, 'street_view' => true,
+                'custom_domain' => true, 'api_access' => false,
             ],
         ],
         [
@@ -87,7 +92,7 @@ return [
                 'properties' => null, 'tours' => null, 'scenes_per_tour' => null, 'storage_mb' => null,
                 'team_members' => null, 'videos_per_month' => null, 'prospect_searches_per_month' => 500, 'monthly_credits' => 2000,
                 'video_studio' => true, 'remove_branding' => true, 'advanced_analytics' => true,
-                'custom_domain' => true, 'api_access' => true, 'tracking_scripts' => true, 'street_view' => true,
+                'custom_domain' => true, 'api_access' => true, 'tracking_scripts' => true,
             ],
         ],
     ],

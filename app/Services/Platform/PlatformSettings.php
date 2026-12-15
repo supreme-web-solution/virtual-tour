@@ -92,18 +92,6 @@ class PlatformSettings
                 'testable' => true,
                 'fields' => ['mindcase_key' => $secret('services.mindcase.key', 'API key')],
             ],
-            'google' => [
-                'tab' => 'services',
-                'title' => 'Google Street View',
-                'description' => 'Lets people publish tours to Google Street View.',
-                'link' => 'https://console.cloud.google.com/apis/credentials',
-                'required' => false,
-                'testable' => false,
-                'fields' => [
-                    'google_client_id' => $text('services.google.client_id', 'OAuth client ID'),
-                    'google_client_secret' => $secret('services.google.client_secret', 'OAuth client secret'),
-                ],
-            ],
             'cloudflare' => [
                 'tab' => 'services',
                 'title' => 'Cloudflare custom domains',
@@ -129,6 +117,20 @@ class PlatformSettings
                     'resend_key' => $secret('services.resend.key', 'Resend API key'),
                     'mail_from_address' => ['config' => 'mail.from.address', 'label' => 'Send from this address', 'type' => 'email', 'help' => 'The domain after @ must be verified in Resend.'],
                     'mail_from_name' => $text('mail.from.name', 'Sender name'),
+                ],
+            ],
+            'plan_payments' => [
+                'tab' => 'payments',
+                'title' => 'Plan payments',
+                'description' => 'Lets agencies pay for their Tourverse plan by card, one month at a time. Switch it off and plans are assigned by hand, exactly as before.',
+                'link' => 'https://dashboard.stripe.com/apikeys',
+                'required' => false,
+                'testable' => true,
+                'fields' => [
+                    'plan_checkout' => ['config' => 'plans.checkout.enabled', 'label' => 'Let agencies pay for plans online', 'type' => 'toggle', 'help' => 'Needs a Stripe key or PayPal keys below. Plans you assign by hand keep working either way.'],
+                    'plan_stripe_key' => $secret('services.plan_payments.stripe.secret_key', 'Stripe secret key', 'Starts with sk_live_ (or sk_test_ while testing).'),
+                    'plan_paypal_id' => $text('services.plan_payments.paypal.client_id', 'PayPal client ID'),
+                    'plan_paypal_secret' => $secret('services.plan_payments.paypal.client_secret', 'PayPal client secret'),
                 ],
             ],
             'credits' => [
@@ -304,6 +306,8 @@ class PlatformSettings
                 && filled(config('mail.from.address'))
                 && ! str_ends_with((string) config('mail.from.address'), '@example.com')
                 && (config('mail.default') !== 'resend' || filled(config('services.resend.key'))),
+            'plan_payments' => filled(config('services.plan_payments.stripe.secret_key'))
+                || (filled(config('services.plan_payments.paypal.client_id')) && filled(config('services.plan_payments.paypal.client_secret'))),
             'skybox' => filled(config('services.skybox.api_key')),
             'cloudflare' => filled(config('services.cloudflare.api_token')) && filled(config('services.cloudflare.zone_id')),
             default => collect($this->groups()[$group]['fields'])->every(fn (array $field): bool => filled(config($field['config']))),

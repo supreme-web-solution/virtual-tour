@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
+import { privacy, terms } from '@/routes/legal';
 import { store } from '@/routes/register';
 
 defineProps<{
@@ -99,6 +100,16 @@ defineOptions({
                 <Spinner v-if="processing" />
                 Create account
             </Button>
+            <p class="text-center text-xs text-muted-foreground">
+                By creating an account you agree to our
+                <TextLink :href="terms()" class="underline underline-offset-4"
+                    >Terms</TextLink
+                >
+                and
+                <TextLink :href="privacy()" class="underline underline-offset-4"
+                    >Privacy Policy</TextLink
+                >.
+            </p>
         </div>
 
         <div class="text-center text-sm text-muted-foreground">

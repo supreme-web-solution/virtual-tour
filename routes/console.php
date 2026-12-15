@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WorkspaceDomain;
 use App\Services\Agency\Billing;
 use App\Services\AI\GenerationLifecycle;
+use App\Services\Billing\PlanCheckout;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Cloudflare\SyncCloudflareHostname;
 use App\Services\Credits\CreditService;
@@ -81,7 +82,7 @@ Schedule::command('videos:clean-renders')->hourly();
  */
 Artisan::command('subscriptions:renew', function (SubscriptionService $subscriptions) {
     $result = $subscriptions->renewDue();
-    $this->info("Renewed {$result['renewed']} subscription(s); started {$result['started']} default plan(s).");
+    $this->info("Renewed {$result['renewed']} subscription(s); ended {$result['ended']} paid month(s); started {$result['started']} default plan(s).");
 })->purpose('Renew due subscriptions and grant monthly plan credits');
 
 Schedule::command('subscriptions:renew')->hourly()->withoutOverlapping();
@@ -165,8 +166,8 @@ Schedule::command('billing:run')->dailyAt('08:00')->withoutOverlapping();
 /*
  * Card payments where the client never came back to the invoice page.
  */
-Artisan::command('payments:check', function (OnlinePayments $payments) {
-    $this->info("Confirmed {$payments->checkPending()} payment(s).");
+Artisan::command('payments:check', function (OnlinePayments $payments, PlanCheckout $plans) {
+    $this->info("Confirmed {$payments->checkPending()} invoice payment(s) and {$plans->checkPending()} plan payment(s).");
 })->purpose('Confirm unfinished card payments with the provider');
 
 Schedule::command('payments:check')->everyTenMinutes()->withoutOverlapping();

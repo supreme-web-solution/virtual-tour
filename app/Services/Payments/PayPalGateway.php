@@ -2,8 +2,6 @@
 
 namespace App\Services\Payments;
 
-use App\Models\InvoicePayment;
-use App\Models\PaymentAccount;
 use Illuminate\Http\Client\Response;
 
 class PayPalGateway extends Gateway
@@ -31,16 +29,16 @@ class PayPalGateway extends Gateway
         return [...$credentials, 'mode' => 'sandbox'];
     }
 
-    public function start(InvoicePayment $payment, PaymentAccount $account, Checkout $checkout): array
+    public function start(Charge $charge, array $credentials, Checkout $checkout): array
     {
-        $token = $this->accessToken($account);
-        $response = $this->send(fn ($http) => $http->withToken($token)->post($this->base($account).'/v2/checkout/orders', [
+        $token = $this->accessToken($credentials);
+        $response = $this->send(fn ($http) => $http->withToken($token)->post($this->base($credentials).'/v2/checkout/orders', [
             'intent' => 'CAPTURE',
             'purchase_units' => [[
-                'reference_id' => $payment->reference,
-                'custom_id' => $payment->reference,
+                'reference_id' => $charge->reference,
+                'custom_id' => $charge->reference,
                 'description' => mb_substr($checkout->title, 0, 127),
-                'amount' => ['currency_code' => $payment->currency, 'value' => number_format($payment->amount_cents / 100, 2, '.', '')],
+                'amount' => ['currency_code' => $charge->currency, 'value' => number_format($charge->amountCents / 100, 2, '.', '')],
             ]],
             'application_context' => [
                 'return_url' => $checkout->returnUrl,
@@ -63,15 +61,15 @@ class PayPalGateway extends Gateway
      * PayPal only takes the money once an approved order is captured, so an
      * approved one is captured here.
      */
-    public function check(InvoicePayment $payment, PaymentAccount $account): PaymentState
+    public function check(Charge $charge, array $credentials): PaymentState
     {
-        $token = $this->accessToken($account);
-        $url = $this->base($account).'/v2/checkout/orders/'.rawurlencode((string) $payment->external_id);
+        $token = $this->accessToken($credentials);
+        $url = $this->base($credentials).'/v2/checkout/orders/'.rawurlencode((string) $charge->externalId);
         $response = $this->send(fn ($http) => $http->withToken($token)->get($url));
 
         if ($response->successful() && $response->json('status') === 'APPROVED') {
             $response = $this->send(fn ($http) => $http->withToken($token)
-                ->withHeaders(['PayPal-Request-Id' => $payment->reference])
+                ->withHeaders(['PayPal-Request-Id' => $charge->reference])
                 ->withBody('{}', 'application/json')
                 ->post($url.'/capture'));
         }
@@ -89,9 +87,12 @@ class PayPalGateway extends Gateway
         return $response->json('status') === 'VOIDED' ? PaymentState::failed() : PaymentState::pending();
     }
 
-    protected function accessToken(PaymentAccount $account): string
+    /**
+     * @param  array<string, string>  $credentials
+     */
+    protected function accessToken(array $credentials): string
     {
-        $response = $this->token($this->base($account), $account->credentials);
+        $response = $this->token($this->base($credentials), $credentials);
 
         if ($response->failed()) {
             throw $this->failed('sign in', $response);
@@ -110,8 +111,11 @@ class PayPalGateway extends Gateway
             ->post($base.'/v1/oauth2/token', ['grant_type' => 'client_credentials']));
     }
 
-    protected function base(PaymentAccount $account): string
+    /**
+     * @param  array<string, string>  $credentials
+     */
+    protected function base(array $credentials): string
     {
-        return $account->credential('mode') === 'sandbox' ? self::SANDBOX : self::LIVE;
+        return ($credentials['mode'] ?? '') === 'sandbox' ? self::SANDBOX : self::LIVE;
     }
 }

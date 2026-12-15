@@ -120,8 +120,7 @@ export type PlanFeature =
     | 'custom_domain'
     | 'api_access'
     | 'unlimited_credits'
-    | 'tracking_scripts'
-    | 'street_view';
+    | 'tracking_scripts';
 
 export type Features = {
     media_uploads: boolean;
