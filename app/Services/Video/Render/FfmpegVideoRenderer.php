@@ -45,7 +45,13 @@ class FfmpegVideoRenderer implements VideoRenderer
 
     public function hasAudio(string $path): bool
     {
-        return (bool) $this->inspect($path)['has_audio'];
+        $info = $this->inspect($path);
+
+        if ($info === null) {
+            throw new RuntimeException('A clip could not be read, so the video could not be put together. Please make that clip again.');
+        }
+
+        return $info['has_audio'];
     }
 
     public function render(RenderSpec $spec): RenderResult

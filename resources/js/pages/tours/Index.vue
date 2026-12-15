@@ -16,6 +16,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PaginationLinks from '@/components/PaginationLinks.vue';
+import ProgressBorder from '@/components/ProgressBorder.vue';
 import DeleteToursDialog from '@/components/tours/DeleteToursDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -161,127 +162,137 @@ const stageLabel: Record<string, string> = {
             v-if="props.tours.data.length"
             class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
-            <div
+            <ProgressBorder
                 v-for="tour in props.tours.data"
                 :key="tour.id"
-                class="group relative overflow-hidden rounded-lg border bg-card transition-shadow"
-                :class="
-                    selectedIds.includes(tour.id)
-                        ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
-                        : 'hover:shadow-md'
+                :active="
+                    tour.build_stage !== null && tour.build_stage !== 'failed'
                 "
+                class="rounded-lg"
             >
-                <template v-if="tour.can.delete">
-                    <span
-                        class="absolute top-2.5 left-2.5 z-10 grid size-7 place-items-center rounded-md bg-background/90 shadow-sm backdrop-blur transition-opacity"
-                        :class="
-                            selectedIds.length || selectedIds.includes(tour.id)
-                                ? 'opacity-100'
-                                : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
-                        "
-                    >
-                        <Checkbox
-                            :model-value="selectedIds.includes(tour.id)"
-                            :aria-label="`Select ${tour.title}`"
-                            @update:model-value="toggle(tour.id)"
-                        />
-                    </span>
-                    <button
-                        type="button"
-                        class="absolute top-2.5 right-2.5 z-10 grid size-8 place-items-center rounded-md bg-background/90 text-muted-foreground opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
-                        :aria-label="`Delete ${tour.title}`"
-                        title="Delete tour"
-                        @click="askDelete([tour.id])"
-                    >
-                        <Trash2 class="size-4" />
-                    </button>
-                </template>
-                <Link :href="tours.edit(tour.id)" class="block">
-                    <div class="aspect-[2/1] overflow-hidden bg-muted">
-                        <img
-                            v-if="tour.cover_url"
-                            :src="tour.cover_url"
-                            :alt="tour.title"
-                            class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                            loading="lazy"
-                        />
-                        <div
-                            v-else
-                            class="flex size-full items-center justify-center"
+                <div
+                    class="group relative overflow-hidden rounded-lg border bg-card transition-shadow"
+                    :class="
+                        selectedIds.includes(tour.id)
+                            ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
+                            : 'hover:shadow-md'
+                    "
+                >
+                    <template v-if="tour.can.delete">
+                        <span
+                            class="absolute top-2.5 left-2.5 z-10 grid size-7 place-items-center rounded-md bg-background/90 shadow-sm backdrop-blur transition-opacity"
+                            :class="
+                                selectedIds.length ||
+                                selectedIds.includes(tour.id)
+                                    ? 'opacity-100'
+                                    : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+                            "
                         >
-                            <Orbit class="size-8 text-muted-foreground/50" />
+                            <Checkbox
+                                :model-value="selectedIds.includes(tour.id)"
+                                :aria-label="`Select ${tour.title}`"
+                                @update:model-value="toggle(tour.id)"
+                            />
+                        </span>
+                        <button
+                            type="button"
+                            class="absolute top-2.5 right-2.5 z-10 grid size-8 place-items-center rounded-md bg-background/90 text-muted-foreground opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
+                            :aria-label="`Delete ${tour.title}`"
+                            title="Delete tour"
+                            @click="askDelete([tour.id])"
+                        >
+                            <Trash2 class="size-4" />
+                        </button>
+                    </template>
+                    <Link :href="tours.edit(tour.id)" class="block">
+                        <div class="aspect-[2/1] overflow-hidden bg-muted">
+                            <img
+                                v-if="tour.cover_url"
+                                :src="tour.cover_url"
+                                :alt="tour.title"
+                                class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                loading="lazy"
+                            />
+                            <div
+                                v-else
+                                class="flex size-full items-center justify-center"
+                            >
+                                <Orbit
+                                    class="size-8 text-muted-foreground/50"
+                                />
+                            </div>
+                        </div>
+                    </Link>
+                    <div class="space-y-2 p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <Link
+                                :href="tours.edit(tour.id)"
+                                class="truncate font-medium hover:underline"
+                                >{{ tour.title }}</Link
+                            >
+                            <span
+                                v-if="tour.build_stage"
+                                class="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                                :class="
+                                    tour.build_stage === 'failed'
+                                        ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
+                                        : 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
+                                "
+                            >
+                                <TriangleAlert
+                                    v-if="tour.build_stage === 'failed'"
+                                    class="size-3"
+                                />
+                                <Loader2 v-else class="size-3 animate-spin" />
+                                {{ stageLabel[tour.build_stage] }}
+                            </span>
+                            <span
+                                v-else
+                                class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+                                :class="
+                                    tour.status === 'published'
+                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                        : 'bg-muted text-muted-foreground'
+                                "
+                                >{{
+                                    tour.status === 'published'
+                                        ? 'Published'
+                                        : 'Draft'
+                                }}</span
+                            >
+                        </div>
+                        <p
+                            v-if="tour.property"
+                            class="flex items-center gap-1.5 truncate text-sm text-muted-foreground"
+                        >
+                            <Building2 class="size-3.5 shrink-0" />
+                            {{ tour.property.name }}
+                        </p>
+                        <div
+                            class="flex items-center justify-between pt-1 text-xs text-muted-foreground"
+                        >
+                            <span class="flex items-center gap-1">
+                                <Layers class="size-3.5" />
+                                {{ tour.scenes_count }} scene{{
+                                    tour.scenes_count === 1 ? '' : 's'
+                                }}
+                            </span>
+                            <span class="flex items-center gap-3">
+                                <a
+                                    v-if="tour.status === 'published'"
+                                    :href="tour.public_url"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="flex items-center gap-1 hover:text-foreground"
+                                >
+                                    View <ExternalLink class="size-3" />
+                                </a>
+                                <span>{{ timeAgo(tour.updated_at) }}</span>
+                            </span>
                         </div>
                     </div>
-                </Link>
-                <div class="space-y-2 p-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <Link
-                            :href="tours.edit(tour.id)"
-                            class="truncate font-medium hover:underline"
-                            >{{ tour.title }}</Link
-                        >
-                        <span
-                            v-if="tour.build_stage"
-                            class="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
-                            :class="
-                                tour.build_stage === 'failed'
-                                    ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
-                                    : 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
-                            "
-                        >
-                            <TriangleAlert
-                                v-if="tour.build_stage === 'failed'"
-                                class="size-3"
-                            />
-                            <Loader2 v-else class="size-3 animate-spin" />
-                            {{ stageLabel[tour.build_stage] }}
-                        </span>
-                        <span
-                            v-else
-                            class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
-                            :class="
-                                tour.status === 'published'
-                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                    : 'bg-muted text-muted-foreground'
-                            "
-                            >{{
-                                tour.status === 'published'
-                                    ? 'Published'
-                                    : 'Draft'
-                            }}</span
-                        >
-                    </div>
-                    <p
-                        v-if="tour.property"
-                        class="flex items-center gap-1.5 truncate text-sm text-muted-foreground"
-                    >
-                        <Building2 class="size-3.5 shrink-0" />
-                        {{ tour.property.name }}
-                    </p>
-                    <div
-                        class="flex items-center justify-between pt-1 text-xs text-muted-foreground"
-                    >
-                        <span class="flex items-center gap-1">
-                            <Layers class="size-3.5" />
-                            {{ tour.scenes_count }} scene{{
-                                tour.scenes_count === 1 ? '' : 's'
-                            }}
-                        </span>
-                        <span class="flex items-center gap-3">
-                            <a
-                                v-if="tour.status === 'published'"
-                                :href="tour.public_url"
-                                target="_blank"
-                                rel="noopener"
-                                class="flex items-center gap-1 hover:text-foreground"
-                            >
-                                View <ExternalLink class="size-3" />
-                            </a>
-                            <span>{{ timeAgo(tour.updated_at) }}</span>
-                        </span>
-                    </div>
                 </div>
-            </div>
+            </ProgressBorder>
         </div>
 
         <EmptyState

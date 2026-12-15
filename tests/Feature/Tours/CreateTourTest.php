@@ -13,6 +13,7 @@ use App\Models\AiGeneration;
 use App\Models\MediaAsset;
 use App\Models\PropertyImport;
 use App\Models\TourHotspot;
+use App\Models\TourScene;
 use App\Models\User;
 use App\Models\VirtualTour;
 use App\Services\Credits\CreditService;
@@ -353,4 +354,25 @@ test('when every scene fails, the dialog says why', function () {
         ->getJson(route('tours.progress', $tour))
         ->assertJsonPath('tour.stage', 'failed')
         ->assertJsonPath('tour.error', fn (string $error) => str_contains($error, 'Skybox denied access.'));
+});
+
+test('the tours list finishes a build whose dialog was closed', function () {
+    $tour = VirtualTour::factory()->inWorkspace($this->workspace)->create([
+        'build_state' => ['stage' => 'generating', 'total' => 1, 'mode' => 'photos', 'started_at' => now()->subHour()->toDateTimeString()],
+    ]);
+    $scene = TourScene::factory()->forTour($tour)->create();
+
+    AiGeneration::factory()->create([
+        'workspace_id' => $this->workspace->id,
+        'user_id' => $this->owner->id,
+        'virtual_tour_id' => $tour->id,
+        'generation_type' => GenerationType::PhotoToPanorama,
+        'status' => GenerationStatus::Completed,
+        'output_metadata' => ['scene_id' => $scene->ulid],
+        'created_at' => now()->subMinutes(30),
+    ]);
+
+    $this->actingAs($this->owner)
+        ->get(route('tours.index'))
+        ->assertInertia(fn ($page) => $page->where('tours.data.0.build_stage', null));
 });

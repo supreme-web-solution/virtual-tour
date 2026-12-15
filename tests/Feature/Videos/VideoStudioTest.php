@@ -273,6 +273,18 @@ test('a video renders only when every clip is ready, then becomes the final vide
         ->and(File::isDirectory($spec->workingDirectory))->toBeFalse();
 });
 
+test('rendering says so plainly when the server cannot render video', function () {
+    Http::fake(['storage.test/*' => fn () => Http::response('media-bytes')]);
+    $project = draftVideo();
+    $this->actingAs($this->owner)->post(route('videos.clips.generate', $project));
+    $this->renderer->available = false;
+
+    $this->post(route('videos.render', $project))->assertSessionHasErrors('render');
+
+    expect($project->refresh()->status)->toBe(VideoStatus::ReadyToRender)
+        ->and($project->exports()->count())->toBe(0);
+});
+
 test('a published video can be watched, counted and downloaded at its share link', function () {
     Http::fake(['storage.test/*' => fn () => Http::response('media-bytes')]);
     $project = draftVideo();

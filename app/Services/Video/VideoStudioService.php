@@ -5,6 +5,7 @@ namespace App\Services\Video;
 use App\Contracts\Media\MediaStorage;
 use App\Contracts\Music\MusicGenerationProvider;
 use App\Contracts\Video\VideoGenerationProvider;
+use App\Contracts\Video\VideoRenderer;
 use App\Enums\AssetSource;
 use App\Enums\AssetType;
 use App\Enums\GenerationStatus;
@@ -50,6 +51,7 @@ class VideoStudioService
         protected CreditService $credits,
         protected GenerationLifecycle $lifecycle,
         protected ActivityLogger $activity,
+        protected VideoRenderer $renderer,
     ) {}
 
     /**
@@ -336,6 +338,10 @@ class VideoStudioService
 
         if (! in_array($project->status, [VideoStatus::ReadyToRender, VideoStatus::Completed], true)) {
             throw ValidationException::withMessages(['render' => __('Every shot needs a finished clip (and the music must be ready) before rendering.')]);
+        }
+
+        if (! $this->renderer->isAvailable()) {
+            throw ValidationException::withMessages(['render' => __('Video rendering is not available right now. Please try again later.')]);
         }
 
         $export = new VideoExport(['requested_by' => $user->id, 'status' => 'queued']);

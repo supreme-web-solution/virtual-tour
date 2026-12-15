@@ -11,9 +11,11 @@ class FakeVideoRenderer implements VideoRenderer
     /** @var list<RenderSpec> */
     public array $specs = [];
 
+    public bool $available = true;
+
     public function isAvailable(): bool
     {
-        return true;
+        return $this->available;
     }
 
     public function hasAudio(string $path): bool

@@ -13,6 +13,7 @@ use App\Models\VirtualTour;
 use App\Services\ActivityLogger;
 use App\Services\Billing\EntitlementService;
 use App\Services\CommentPresenter;
+use App\Services\Tours\TourBuilder;
 use App\Services\Tours\TourPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,7 @@ class VirtualTourController extends Controller
     public function __construct(
         protected TourPresenter $presenter,
         protected ActivityLogger $activity,
+        protected TourBuilder $builder,
     ) {}
 
     /**
@@ -47,7 +49,15 @@ class VirtualTourController extends Controller
             ->withCount('scenes')
             ->latest('updated_at')
             ->paginate(12)
-            ->through(fn (VirtualTour $tour): array => $this->presenter->listItem($tour, $user));
+            ->through(function (VirtualTour $tour) use ($user): array {
+                // A build is only marked finished when someone asks for its
+                // progress. Closing the create dialog must not leave it stuck.
+                if (! in_array($tour->build_state['stage'] ?? 'ready', ['ready', 'failed'], true)) {
+                    $this->builder->status($tour);
+                }
+
+                return $this->presenter->listItem($tour, $user);
+            });
 
         return Inertia::render('tours/Index', [
             'tours' => $tours,

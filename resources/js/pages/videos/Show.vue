@@ -9,14 +9,21 @@ import {
     Check,
     Copy,
     Download,
+    FileAudio,
     Film,
     Globe,
+    Mic,
     Music,
     Pencil,
     RefreshCw,
+    Smile,
     Sparkles,
+    Timer,
     Trash2,
     TriangleAlert,
+    Volume2,
+    VolumeX,
+    Waves,
     X,
     Clapperboard,
 } from '@lucide/vue';
@@ -24,6 +31,7 @@ import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import ProgressBorder from '@/components/ProgressBorder.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -205,6 +213,71 @@ const soundForm = useForm({
 });
 const musicPrompt = ref(props.video.storyboard?.music_prompt ?? '');
 
+const soundOptions = [
+    {
+        value: 'ai_music',
+        label: 'AI music',
+        hint: 'Made for your video',
+        icon: Sparkles,
+    },
+    {
+        value: 'ambient',
+        label: 'Ambient sound',
+        hint: 'Natural background sound',
+        icon: Waves,
+    },
+    {
+        value: 'own_audio',
+        label: 'My own audio',
+        hint: 'A file you upload',
+        icon: FileAudio,
+    },
+    {
+        value: 'none',
+        label: 'No sound',
+        hint: 'Silent video',
+        icon: VolumeX,
+    },
+] as const;
+
+const musicStatus = computed(() => {
+    const status = props.video.music_generation?.status;
+
+    if (!status) {
+        return {
+            label: 'Not made yet',
+            tone: 'bg-muted text-muted-foreground',
+            working: false,
+            ready: false,
+        };
+    }
+
+    if (status === 'completed') {
+        return {
+            label: 'Ready',
+            tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
+            working: false,
+            ready: true,
+        };
+    }
+
+    if (status === 'failed' || status === 'cancelled') {
+        return {
+            label: 'Failed',
+            tone: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300',
+            working: false,
+            ready: false,
+        };
+    }
+
+    return {
+        label: 'Making your music…',
+        tone: 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
+        working: true,
+        ready: false,
+    };
+});
+
 function saveSound(): void {
     soundForm
         .transform((data) => ({
@@ -361,22 +434,37 @@ const frameClass = computed(() =>
                 <WorkingState
                     v-if="video.status === 'rendering'"
                     :icon="Clapperboard"
-                    title="Assembling your video"
+                    compact
+                    title="Rendering your video"
                     :steps="[
                         'Lining up the clips…',
                         'Adding transitions…',
                         'Mixing the sound…',
                         'Saving the final video…',
                     ]"
-                    hint="This usually takes a minute or two. You can leave this page."
+                    hint="Takes a minute or two. You can leave this page."
                 />
-                <p
-                    v-if="video.latest_export?.status === 'failed'"
-                    class="rounded-md border p-3 text-sm text-red-700 dark:text-red-300"
+                <div
+                    v-if="
+                        video.latest_export?.status === 'failed' &&
+                        video.status !== 'rendering'
+                    "
+                    class="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
                 >
-                    The last render failed:
-                    {{ video.latest_export.error ?? 'unknown error' }}
-                </p>
+                    <TriangleAlert class="mt-0.5 size-4 shrink-0" />
+                    <div class="space-y-0.5">
+                        <p class="font-medium">
+                            The video could not be put together.
+                        </p>
+                        <p class="text-xs opacity-90">
+                            {{
+                                video.latest_export.error ??
+                                'Something went wrong.'
+                            }}
+                            You can try rendering again.
+                        </p>
+                    </div>
+                </div>
 
                 <!-- Storyboard -->
                 <section class="space-y-4">
@@ -425,13 +513,49 @@ const frameClass = computed(() =>
                                 "
                                 @click="action(videos.render(video.id).url)"
                             >
-                                <Film />
+                                <Spinner v-if="video.status === 'rendering'" />
+                                <Film v-else />
                                 {{
-                                    video.final
-                                        ? 'Render again'
-                                        : 'Render video'
+                                    video.status === 'rendering'
+                                        ? 'Rendering…'
+                                        : video.final
+                                          ? 'Render again'
+                                          : 'Render video'
                                 }}
                             </Button>
+                        </div>
+                    </div>
+                    <div
+                        v-if="
+                            video.progress.total > 0 &&
+                            (hasGenerating || video.progress.completed > 0) &&
+                            !allClipsReady
+                        "
+                        class="space-y-1.5"
+                    >
+                        <div
+                            class="flex items-center justify-between text-xs text-muted-foreground"
+                        >
+                            <span>{{
+                                hasGenerating
+                                    ? 'Making your clips…'
+                                    : 'Clips made so far'
+                            }}</span>
+                            <span class="tabular-nums"
+                                >{{ video.progress.completed }}/{{
+                                    video.progress.total
+                                }}</span
+                            >
+                        </div>
+                        <div
+                            class="h-1.5 overflow-hidden rounded-full bg-muted"
+                        >
+                            <div
+                                class="h-full rounded-full bg-gradient-to-r from-sky-400 via-violet-500 to-pink-500 transition-[width] duration-700"
+                                :style="{
+                                    width: `${Math.max(6, (video.progress.completed / video.progress.total) * 100)}%`,
+                                }"
+                            />
                         </div>
                     </div>
                     <p
@@ -443,250 +567,277 @@ const frameClass = computed(() =>
                     </p>
 
                     <div class="space-y-3">
-                        <article
+                        <ProgressBorder
                             v-for="(shot, index) in shots"
                             :key="shot.id"
-                            class="grid gap-4 rounded-lg border bg-card p-3 shadow-sm sm:grid-cols-[14rem_minmax(0,1fr)]"
+                            :active="shot.status === 'generating'"
+                            class="rounded-lg"
                         >
-                            <div
-                                class="relative overflow-hidden rounded-md bg-muted"
-                                :class="
-                                    video.aspect_ratio === '9:16'
-                                        ? 'aspect-[9/16] max-h-80'
-                                        : 'aspect-video'
-                                "
+                            <article
+                                class="grid gap-4 rounded-lg border bg-card p-3 shadow-sm sm:grid-cols-[14rem_minmax(0,1fr)]"
                             >
-                                <video
-                                    v-if="shot.clip"
-                                    :src="shot.clip.url"
-                                    :poster="
-                                        shot.clip.thumbnail_url ?? undefined
+                                <div
+                                    class="relative overflow-hidden rounded-md bg-muted"
+                                    :class="
+                                        video.aspect_ratio === '9:16'
+                                            ? 'aspect-[9/16] max-h-80'
+                                            : 'aspect-video'
                                     "
-                                    controls
-                                    muted
-                                    playsinline
-                                    class="size-full object-cover"
-                                />
-                                <img
-                                    v-else-if="shot.source.thumbnail_url"
-                                    :src="shot.source.thumbnail_url"
-                                    :alt="shot.source.name ?? ''"
-                                    class="size-full object-cover"
-                                />
-                                <div
-                                    v-if="shot.status === 'generating'"
-                                    class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 text-xs text-white"
                                 >
-                                    <Spinner /> Generating clip…
-                                </div>
-                                <span
-                                    class="absolute top-1 left-1 flex size-6 items-center justify-center rounded bg-black/60 text-xs text-white"
-                                    >{{ index + 1 }}</span
-                                >
-                            </div>
-
-                            <div v-if="editingId === shot.id" class="space-y-3">
-                                <div class="grid gap-3 sm:grid-cols-3">
-                                    <div class="grid gap-1.5">
-                                        <Label :for="`scene-${shot.id}`"
-                                            >Scene</Label
-                                        >
-                                        <Input
-                                            :id="`scene-${shot.id}`"
-                                            v-model="shotForm.scene_name"
-                                            maxlength="120"
-                                        />
-                                    </div>
-                                    <div class="grid gap-1.5">
-                                        <Label :for="`camera-${shot.id}`"
-                                            >Camera</Label
-                                        >
-                                        <NativeSelect
-                                            :id="`camera-${shot.id}`"
-                                            v-model="shotForm.camera_movement"
-                                            :options="
-                                                cameraMovements.map((m) => ({
-                                                    value: m,
-                                                    label: m,
-                                                }))
-                                            "
-                                        />
-                                    </div>
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <div class="grid gap-1.5">
-                                            <Label :for="`duration-${shot.id}`"
-                                                >Seconds</Label
-                                            >
-                                            <Input
-                                                :id="`duration-${shot.id}`"
-                                                v-model.number="
-                                                    shotForm.duration
-                                                "
-                                                type="number"
-                                                :min="limits.min_seconds"
-                                                :max="limits.max_seconds"
-                                            />
-                                        </div>
-                                        <div class="grid gap-1.5">
-                                            <Label
-                                                :for="`transition-${shot.id}`"
-                                                >Then</Label
-                                            >
-                                            <NativeSelect
-                                                :id="`transition-${shot.id}`"
-                                                v-model="shotForm.transition"
-                                                :options="
-                                                    transitions.map((t) => ({
-                                                        value: t,
-                                                        label: label(t),
-                                                    }))
-                                                "
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="grid gap-1.5">
-                                    <Label :for="`prompt-${shot.id}`"
-                                        >Motion prompt</Label
-                                    >
-                                    <Textarea
-                                        :id="`prompt-${shot.id}`"
-                                        v-model="shotForm.prompt"
-                                        rows="3"
-                                        maxlength="1000"
+                                    <video
+                                        v-if="shot.clip"
+                                        :src="shot.clip.url"
+                                        :poster="
+                                            shot.clip.thumbnail_url ?? undefined
+                                        "
+                                        controls
+                                        muted
+                                        playsinline
+                                        class="size-full object-cover"
                                     />
-                                </div>
-                                <InputError
-                                    v-for="(message, key) in shotForm.errors"
-                                    :key="key"
-                                    :message="message"
-                                />
-                                <p
-                                    v-if="shot.clip"
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    Changing the scene, camera, length or prompt
-                                    discards this clip; it will need to be
-                                    generated again.
-                                </p>
-                                <div class="flex gap-2">
-                                    <Button
-                                        size="sm"
-                                        :disabled="shotForm.processing"
-                                        @click="saveShot"
-                                        ><Check /> Save</Button
+                                    <img
+                                        v-else-if="shot.source.thumbnail_url"
+                                        :src="shot.source.thumbnail_url"
+                                        :alt="shot.source.name ?? ''"
+                                        class="size-full object-cover"
+                                    />
+                                    <div
+                                        v-if="shot.status === 'generating'"
+                                        class="absolute inset-0 flex items-end bg-gradient-to-t from-black/70 via-black/10 to-transparent p-2"
                                     >
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        @click="editingId = null"
-                                        ><X /> Cancel</Button
-                                    >
-                                </div>
-                            </div>
-
-                            <div v-else class="flex min-w-0 flex-col gap-2">
-                                <div
-                                    class="flex items-start justify-between gap-2"
-                                >
-                                    <div class="min-w-0">
-                                        <p class="truncate font-medium">
-                                            {{
-                                                shot.scene_name ??
-                                                `Shot ${index + 1}`
-                                            }}
-                                        </p>
-                                        <p
-                                            class="text-xs text-muted-foreground"
+                                        <span
+                                            class="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur"
+                                            ><Spinner class="size-3" /> Making
+                                            this clip…</span
                                         >
-                                            {{ shot.duration }}s ·
-                                            {{ shot.camera_movement }} · then
-                                            {{ label(shot.transition) }}
-                                        </p>
                                     </div>
                                     <span
-                                        class="shrink-0 rounded-full px-2 py-0.5 text-xs capitalize"
-                                        :class="statusTone[shot.status]"
-                                        >{{ shot.status }}</span
+                                        class="absolute top-1 left-1 flex size-6 items-center justify-center rounded bg-black/60 text-xs text-white"
+                                        >{{ index + 1 }}</span
                                     >
                                 </div>
-                                <p
-                                    class="line-clamp-3 text-sm text-muted-foreground"
-                                >
-                                    {{ shot.prompt }}
-                                </p>
-                                <p
-                                    v-if="shot.error"
-                                    class="text-xs text-red-700 dark:text-red-300"
-                                >
-                                    {{ shot.error }}
-                                </p>
+
                                 <div
-                                    v-if="editable"
-                                    class="mt-auto flex flex-wrap gap-1"
+                                    v-if="editingId === shot.id"
+                                    class="space-y-3"
                                 >
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        :disabled="shot.status === 'generating'"
-                                        @click="editShot(shot)"
-                                        ><Pencil /> Edit</Button
+                                    <div class="grid gap-3 sm:grid-cols-3">
+                                        <div class="grid gap-1.5">
+                                            <Label :for="`scene-${shot.id}`"
+                                                >Scene</Label
+                                            >
+                                            <Input
+                                                :id="`scene-${shot.id}`"
+                                                v-model="shotForm.scene_name"
+                                                maxlength="120"
+                                            />
+                                        </div>
+                                        <div class="grid gap-1.5">
+                                            <Label :for="`camera-${shot.id}`"
+                                                >Camera</Label
+                                            >
+                                            <NativeSelect
+                                                :id="`camera-${shot.id}`"
+                                                v-model="
+                                                    shotForm.camera_movement
+                                                "
+                                                :options="
+                                                    cameraMovements.map(
+                                                        (m) => ({
+                                                            value: m,
+                                                            label: m,
+                                                        }),
+                                                    )
+                                                "
+                                            />
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div class="grid gap-1.5">
+                                                <Label
+                                                    :for="`duration-${shot.id}`"
+                                                    >Seconds</Label
+                                                >
+                                                <Input
+                                                    :id="`duration-${shot.id}`"
+                                                    v-model.number="
+                                                        shotForm.duration
+                                                    "
+                                                    type="number"
+                                                    :min="limits.min_seconds"
+                                                    :max="limits.max_seconds"
+                                                />
+                                            </div>
+                                            <div class="grid gap-1.5">
+                                                <Label
+                                                    :for="`transition-${shot.id}`"
+                                                    >Then</Label
+                                                >
+                                                <NativeSelect
+                                                    :id="`transition-${shot.id}`"
+                                                    v-model="
+                                                        shotForm.transition
+                                                    "
+                                                    :options="
+                                                        transitions.map(
+                                                            (t) => ({
+                                                                value: t,
+                                                                label: label(t),
+                                                            }),
+                                                        )
+                                                    "
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="grid gap-1.5">
+                                        <Label :for="`prompt-${shot.id}`"
+                                            >Motion prompt</Label
+                                        >
+                                        <Textarea
+                                            :id="`prompt-${shot.id}`"
+                                            v-model="shotForm.prompt"
+                                            rows="3"
+                                            maxlength="1000"
+                                        />
+                                    </div>
+                                    <InputError
+                                        v-for="(
+                                            message, key
+                                        ) in shotForm.errors"
+                                        :key="key"
+                                        :message="message"
+                                    />
+                                    <p
+                                        v-if="shot.clip"
+                                        class="text-xs text-muted-foreground"
                                     >
-                                    <Button
-                                        v-if="
-                                            shot.status === 'completed' ||
-                                            shot.status === 'failed'
-                                        "
-                                        size="sm"
-                                        variant="ghost"
-                                        :disabled="busy || !features.video"
-                                        @click="
-                                            action(
-                                                videos.shots.regenerate({
-                                                    video: video.id,
-                                                    shot: shot.id,
-                                                }).url,
-                                            )
-                                        "
-                                    >
-                                        <RefreshCw /> Regenerate
-                                    </Button>
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        class="size-8"
-                                        :disabled="busy || index === 0"
-                                        aria-label="Move earlier"
-                                        @click="moveShot(index, -1)"
-                                        ><ArrowUp
-                                    /></Button>
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        class="size-8"
-                                        :disabled="
-                                            busy || index === shots.length - 1
-                                        "
-                                        aria-label="Move later"
-                                        @click="moveShot(index, 1)"
-                                        ><ArrowDown
-                                    /></Button>
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        class="size-8"
-                                        :disabled="
-                                            busy ||
-                                            shots.length === 1 ||
-                                            shot.status === 'generating'
-                                        "
-                                        aria-label="Remove shot"
-                                        @click="deleteShot(shot)"
-                                        ><Trash2
-                                    /></Button>
+                                        Changing the scene, camera, length or
+                                        prompt discards this clip; it will need
+                                        to be generated again.
+                                    </p>
+                                    <div class="flex gap-2">
+                                        <Button
+                                            size="sm"
+                                            :disabled="shotForm.processing"
+                                            @click="saveShot"
+                                            ><Check /> Save</Button
+                                        >
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            @click="editingId = null"
+                                            ><X /> Cancel</Button
+                                        >
+                                    </div>
                                 </div>
-                            </div>
-                        </article>
+
+                                <div v-else class="flex min-w-0 flex-col gap-2">
+                                    <div
+                                        class="flex items-start justify-between gap-2"
+                                    >
+                                        <div class="min-w-0">
+                                            <p class="truncate font-medium">
+                                                {{
+                                                    shot.scene_name ??
+                                                    `Shot ${index + 1}`
+                                                }}
+                                            </p>
+                                            <p
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{ shot.duration }}s ·
+                                                {{ shot.camera_movement }} ·
+                                                then
+                                                {{ label(shot.transition) }}
+                                            </p>
+                                        </div>
+                                        <span
+                                            class="shrink-0 rounded-full px-2 py-0.5 text-xs capitalize"
+                                            :class="statusTone[shot.status]"
+                                            >{{ shot.status }}</span
+                                        >
+                                    </div>
+                                    <p
+                                        class="line-clamp-3 text-sm text-muted-foreground"
+                                    >
+                                        {{ shot.prompt }}
+                                    </p>
+                                    <p
+                                        v-if="shot.error"
+                                        class="text-xs text-red-700 dark:text-red-300"
+                                    >
+                                        {{ shot.error }}
+                                    </p>
+                                    <div
+                                        v-if="editable"
+                                        class="mt-auto flex flex-wrap gap-1"
+                                    >
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            :disabled="
+                                                shot.status === 'generating'
+                                            "
+                                            @click="editShot(shot)"
+                                            ><Pencil /> Edit</Button
+                                        >
+                                        <Button
+                                            v-if="
+                                                shot.status === 'completed' ||
+                                                shot.status === 'failed'
+                                            "
+                                            size="sm"
+                                            variant="ghost"
+                                            :disabled="busy || !features.video"
+                                            @click="
+                                                action(
+                                                    videos.shots.regenerate({
+                                                        video: video.id,
+                                                        shot: shot.id,
+                                                    }).url,
+                                                )
+                                            "
+                                        >
+                                            <RefreshCw /> Regenerate
+                                        </Button>
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            class="size-8"
+                                            :disabled="busy || index === 0"
+                                            aria-label="Move earlier"
+                                            @click="moveShot(index, -1)"
+                                            ><ArrowUp
+                                        /></Button>
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            class="size-8"
+                                            :disabled="
+                                                busy ||
+                                                index === shots.length - 1
+                                            "
+                                            aria-label="Move later"
+                                            @click="moveShot(index, 1)"
+                                            ><ArrowDown
+                                        /></Button>
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            class="size-8"
+                                            :disabled="
+                                                busy ||
+                                                shots.length === 1 ||
+                                                shot.status === 'generating'
+                                            "
+                                            aria-label="Remove shot"
+                                            @click="deleteShot(shot)"
+                                            ><Trash2
+                                        /></Button>
+                                    </div>
+                                </div>
+                            </article>
+                        </ProgressBorder>
                     </div>
                 </section>
             </div>
@@ -695,52 +846,226 @@ const frameClass = computed(() =>
                 <CommentsPanel :comments="comments" />
                 <!-- Sound -->
                 <section
-                    class="space-y-3 rounded-lg border bg-card p-4 shadow-sm"
+                    class="overflow-hidden rounded-xl border bg-card shadow-sm"
                 >
-                    <h2 class="flex items-center gap-2 font-medium">
-                        <Music class="size-4" /> Sound
-                    </h2>
-                    <fieldset :disabled="!editable" class="space-y-3">
-                        <div class="grid gap-1.5">
-                            <Label for="sound-mode">Soundtrack</Label>
-                            <NativeSelect
-                                id="sound-mode"
-                                v-model="soundForm.soundtrack_mode"
-                                :options="[
-                                    { value: 'ai_music', label: 'AI music' },
-                                    {
-                                        value: 'ambient',
-                                        label: 'Ambient sound',
-                                    },
-                                    {
-                                        value: 'own_audio',
-                                        label: 'My own audio',
-                                    },
-                                    { value: 'none', label: 'No sound' },
-                                ]"
-                            />
+                    <header
+                        class="flex items-center gap-3 border-b px-4 py-3.5"
+                    >
+                        <span
+                            class="grid size-9 place-items-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
+                            ><Music class="size-4.5"
+                        /></span>
+                        <div class="min-w-0">
+                            <h2 class="font-semibold">Sound</h2>
+                            <p class="text-xs text-muted-foreground">
+                                Music and voice for your video
+                            </p>
                         </div>
-                        <div
+                    </header>
+
+                    <fieldset
+                        :disabled="!editable"
+                        class="space-y-5 p-4 disabled:opacity-70"
+                    >
+                        <!-- Soundtrack -->
+                        <div class="space-y-2">
+                            <p
+                                class="flex items-center gap-2 text-sm font-medium"
+                            >
+                                <Music class="size-3.5 text-muted-foreground" />
+                                Background sound
+                            </p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button
+                                    v-for="option in soundOptions"
+                                    :key="option.value"
+                                    type="button"
+                                    class="flex flex-col items-start gap-1.5 rounded-lg border p-2.5 text-left transition hover:border-foreground/30 disabled:cursor-not-allowed"
+                                    :class="
+                                        soundForm.soundtrack_mode ===
+                                        option.value
+                                            ? 'border-violet-500 bg-violet-50 ring-1 ring-violet-500 dark:bg-violet-950/30'
+                                            : 'bg-background'
+                                    "
+                                    :aria-pressed="
+                                        soundForm.soundtrack_mode ===
+                                        option.value
+                                    "
+                                    @click="
+                                        soundForm.soundtrack_mode = option.value
+                                    "
+                                >
+                                    <component
+                                        :is="option.icon"
+                                        class="size-4"
+                                        :class="
+                                            soundForm.soundtrack_mode ===
+                                            option.value
+                                                ? 'text-violet-600 dark:text-violet-300'
+                                                : 'text-muted-foreground'
+                                        "
+                                    />
+                                    <span
+                                        class="text-sm leading-tight font-medium"
+                                        >{{ option.label }}</span
+                                    >
+                                    <span
+                                        class="text-[11px] leading-tight text-muted-foreground"
+                                        >{{ option.hint }}</span
+                                    >
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- AI music -->
+                        <template
                             v-if="soundForm.soundtrack_mode === 'ai_music'"
-                            class="grid gap-1.5"
                         >
-                            <Label for="sound-mood">Mood</Label>
-                            <NativeSelect
-                                id="sound-mood"
-                                v-model="soundForm.settings.music_mood"
-                                :options="
-                                    moods.map((m) => ({
-                                        value: m,
-                                        label: label(m),
-                                    }))
-                                "
-                            />
-                        </div>
+                            <div class="grid gap-1.5">
+                                <Label for="sound-mood" class="gap-2"
+                                    ><Smile
+                                        class="size-3.5 text-muted-foreground"
+                                    />
+                                    Mood</Label
+                                >
+                                <NativeSelect
+                                    id="sound-mood"
+                                    v-model="soundForm.settings.music_mood"
+                                    :options="
+                                        moods.map((m) => ({
+                                            value: m,
+                                            label: label(m),
+                                        }))
+                                    "
+                                />
+                            </div>
+
+                            <div
+                                class="space-y-3 rounded-lg border bg-muted/30 p-3"
+                            >
+                                <div
+                                    class="flex items-center justify-between gap-2"
+                                >
+                                    <p
+                                        class="flex items-center gap-2 text-sm font-medium"
+                                    >
+                                        <Sparkles
+                                            class="size-3.5 text-violet-600 dark:text-violet-300"
+                                        />
+                                        Your AI music
+                                    </p>
+                                    <span
+                                        class="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                                        :class="musicStatus.tone"
+                                    >
+                                        <Spinner
+                                            v-if="musicStatus.working"
+                                            class="size-3"
+                                        />
+                                        <Check
+                                            v-else-if="musicStatus.ready"
+                                            class="size-3"
+                                        />
+                                        {{ musicStatus.label }}
+                                    </span>
+                                </div>
+
+                                <p
+                                    v-if="video.music_generation?.error"
+                                    class="text-xs text-red-700 dark:text-red-300"
+                                >
+                                    {{ video.music_generation.error }}
+                                </p>
+
+                                <audio
+                                    v-if="
+                                        video.soundtrack &&
+                                        video.music_generation?.status ===
+                                            'completed'
+                                    "
+                                    :src="video.soundtrack.url"
+                                    controls
+                                    class="w-full"
+                                />
+
+                                <template
+                                    v-if="video.soundtrack_mode === 'ai_music'"
+                                >
+                                    <div v-if="editable" class="grid gap-1.5">
+                                        <Label
+                                            for="music-prompt"
+                                            class="text-xs"
+                                            >Describe the music you want</Label
+                                        >
+                                        <Textarea
+                                            id="music-prompt"
+                                            v-model="musicPrompt"
+                                            rows="3"
+                                            maxlength="600"
+                                            placeholder="e.g. Calm piano with soft strings, relaxed and warm"
+                                        />
+                                        <Button
+                                            size="sm"
+                                            class="w-full"
+                                            :disabled="
+                                                busy ||
+                                                hasGenerating ||
+                                                !features.video ||
+                                                available < musicCost
+                                            "
+                                            @click="
+                                                action(
+                                                    videos.music.generate(
+                                                        video.id,
+                                                    ).url,
+                                                    {
+                                                        prompt:
+                                                            musicPrompt || null,
+                                                    },
+                                                )
+                                            "
+                                        >
+                                            <RefreshCw
+                                                v-if="video.music_generation"
+                                            />
+                                            <Sparkles v-else />
+                                            {{
+                                                video.music_generation
+                                                    ? 'Make new music'
+                                                    : 'Create music'
+                                            }}
+                                            <span
+                                                class="rounded-full bg-white/20 px-1.5 py-0.5 text-[11px]"
+                                                >{{ musicCost }} credits</span
+                                            >
+                                        </Button>
+                                        <p
+                                            v-if="available < musicCost"
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            You need {{ musicCost }} credits for
+                                            this.
+                                        </p>
+                                    </div>
+                                </template>
+                                <p v-else class="text-xs text-muted-foreground">
+                                    Save your sound settings first, then you can
+                                    create the music here.
+                                </p>
+                            </div>
+                        </template>
+
+                        <!-- Ambient -->
                         <div
                             v-if="soundForm.soundtrack_mode === 'ambient'"
                             class="grid gap-1.5"
                         >
-                            <Label for="sound-ambience">Ambience</Label>
+                            <Label for="sound-ambience" class="gap-2"
+                                ><Waves
+                                    class="size-3.5 text-muted-foreground"
+                                />
+                                Type of ambient sound</Label
+                            >
                             <NativeSelect
                                 id="sound-ambience"
                                 v-model="soundForm.settings.ambience"
@@ -752,16 +1077,23 @@ const frameClass = computed(() =>
                                 "
                             />
                             <p class="text-xs text-muted-foreground">
-                                Ambience is generated with each clip, so
-                                changing it applies to clips generated
-                                afterwards.
+                                It is added to each clip as it is made, so a
+                                change only applies to clips you make after
+                                this.
                             </p>
                         </div>
+
+                        <!-- Own audio -->
                         <div
                             v-if="soundForm.soundtrack_mode === 'own_audio'"
                             class="grid gap-1.5"
                         >
-                            <Label for="sound-file">Audio file</Label>
+                            <Label for="sound-file" class="gap-2"
+                                ><FileAudio
+                                    class="size-3.5 text-muted-foreground"
+                                />
+                                Your audio file</Label
+                            >
                             <NativeSelect
                                 id="sound-file"
                                 v-model="soundForm.soundtrack_asset_id"
@@ -773,172 +1105,207 @@ const frameClass = computed(() =>
                                 "
                                 placeholder="Choose a file"
                             />
+                            <p
+                                v-if="!audio.length"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Upload an audio file in your media library, then
+                                choose it here.
+                            </p>
                             <InputError
                                 :message="soundForm.errors.soundtrack_asset_id"
                             />
                         </div>
+
+                        <!-- Music volume -->
                         <div
                             v-if="
                                 soundForm.soundtrack_mode === 'ai_music' ||
                                 soundForm.soundtrack_mode === 'own_audio'
                             "
-                            class="grid gap-1.5"
+                            class="grid gap-2"
                         >
-                            <Label for="sound-volume"
-                                >Music volume ·
-                                {{ soundForm.settings.music_volume }}%</Label
+                            <div
+                                class="flex items-center justify-between text-sm"
                             >
+                                <Label for="sound-volume" class="gap-2"
+                                    ><Volume2
+                                        class="size-3.5 text-muted-foreground"
+                                    />
+                                    Music volume</Label
+                                >
+                                <span
+                                    class="text-xs text-muted-foreground tabular-nums"
+                                    >{{
+                                        soundForm.settings.music_volume
+                                    }}%</span
+                                >
+                            </div>
                             <Slider
                                 v-model="soundForm.settings.music_volume"
                                 :min="0"
                                 :max="100"
                             />
                         </div>
-                        <div class="grid gap-1.5">
-                            <Label for="sound-voice">Narration</Label>
-                            <NativeSelect
-                                id="sound-voice"
-                                v-model="soundForm.voiceover_asset_id"
-                                :options="
-                                    audio.map((a) => ({
-                                        value: a.id,
-                                        label: a.name ?? 'Audio',
-                                    }))
-                                "
-                                placeholder="No narration"
-                            />
-                        </div>
-                        <div
-                            v-if="soundForm.voiceover_asset_id"
-                            class="grid gap-1.5"
-                        >
-                            <Label for="sound-voice-volume"
-                                >Narration volume ·
-                                {{
-                                    soundForm.settings.voiceover_volume
-                                }}%</Label
+
+                        <!-- Voice-over -->
+                        <div class="space-y-3 border-t pt-4">
+                            <div class="grid gap-1.5">
+                                <Label for="sound-voice" class="gap-2"
+                                    ><Mic
+                                        class="size-3.5 text-muted-foreground"
+                                    />
+                                    Voice-over
+                                    <span
+                                        class="font-normal text-muted-foreground"
+                                        >(optional)</span
+                                    ></Label
+                                >
+                                <NativeSelect
+                                    id="sound-voice"
+                                    v-model="soundForm.voiceover_asset_id"
+                                    :options="
+                                        audio.map((a) => ({
+                                            value: a.id,
+                                            label: a.name ?? 'Audio',
+                                        }))
+                                    "
+                                    placeholder="No voice-over"
+                                />
+                                <p class="text-xs text-muted-foreground">
+                                    Someone speaking over the video. Choose a
+                                    recording from your media library.
+                                </p>
+                            </div>
+                            <div
+                                v-if="soundForm.voiceover_asset_id"
+                                class="grid gap-2"
                             >
-                            <Slider
-                                v-model="soundForm.settings.voiceover_volume"
-                                :min="0"
-                                :max="150"
-                            />
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div class="grid gap-1.5">
-                                <Label for="fade-in">Fade in (s)</Label>
-                                <Input
-                                    id="fade-in"
-                                    v-model.number="
-                                        soundForm.settings.audio_fade_in
+                                <div
+                                    class="flex items-center justify-between text-sm"
+                                >
+                                    <Label
+                                        for="sound-voice-volume"
+                                        class="gap-2"
+                                        ><Volume2
+                                            class="size-3.5 text-muted-foreground"
+                                        />
+                                        Voice volume</Label
+                                    >
+                                    <span
+                                        class="text-xs text-muted-foreground tabular-nums"
+                                        >{{
+                                            soundForm.settings.voiceover_volume
+                                        }}%</span
+                                    >
+                                </div>
+                                <Slider
+                                    v-model="
+                                        soundForm.settings.voiceover_volume
                                     "
-                                    type="number"
-                                    min="0"
-                                    max="10"
-                                    step="0.5"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="fade-out">Fade out (s)</Label>
-                                <Input
-                                    id="fade-out"
-                                    v-model.number="
-                                        soundForm.settings.audio_fade_out
-                                    "
-                                    type="number"
-                                    min="0"
-                                    max="10"
-                                    step="0.5"
+                                    :min="0"
+                                    :max="150"
                                 />
                             </div>
                         </div>
+
+                        <!-- Fades -->
+                        <div class="space-y-2 border-t pt-4">
+                            <p
+                                class="flex items-center gap-2 text-sm font-medium"
+                            >
+                                <Timer class="size-3.5 text-muted-foreground" />
+                                Fade
+                            </p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="grid gap-1.5">
+                                    <Label
+                                        for="fade-in"
+                                        class="text-xs text-muted-foreground"
+                                        >Start softly (seconds)</Label
+                                    >
+                                    <Input
+                                        id="fade-in"
+                                        v-model.number="
+                                            soundForm.settings.audio_fade_in
+                                        "
+                                        type="number"
+                                        min="0"
+                                        max="10"
+                                        step="0.5"
+                                    />
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label
+                                        for="fade-out"
+                                        class="text-xs text-muted-foreground"
+                                        >End softly (seconds)</Label
+                                    >
+                                    <Input
+                                        id="fade-out"
+                                        v-model.number="
+                                            soundForm.settings.audio_fade_out
+                                        "
+                                        type="number"
+                                        min="0"
+                                        max="10"
+                                        step="0.5"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ending -->
                         <label
-                            class="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2 text-sm"
-                            ><span
-                                >Logo outro{{
-                                    video.tour
-                                        ? ` from ${video.tour.title}`
-                                        : ' (link a tour first)'
-                                }}</span
-                            ><Switch
+                            class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3"
+                        >
+                            <span class="flex items-start gap-2.5">
+                                <Clapperboard
+                                    class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                                />
+                                <span>
+                                    <span class="block text-sm font-medium"
+                                        >Logo at the end</span
+                                    >
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{
+                                            video.tour
+                                                ? `Show the ${video.tour.title} logo as the last scene.`
+                                                : 'Link a tour first to use its logo.'
+                                        }}</span
+                                    >
+                                </span>
+                            </span>
+                            <Switch
                                 :model-value="soundForm.settings.branded_outro"
                                 @update:model-value="
                                     soundForm.settings.branded_outro =
                                         $event === true
                                 "
-                        /></label>
+                            />
+                        </label>
+
                         <Button
                             v-if="editable"
-                            size="sm"
-                            variant="outline"
+                            class="w-full"
                             :disabled="
                                 soundForm.processing || !soundForm.isDirty
                             "
                             @click="saveSound"
-                            >Save sound</Button
                         >
-                    </fieldset>
-
-                    <div
-                        v-if="video.soundtrack_mode === 'ai_music'"
-                        class="space-y-2 border-t pt-3"
-                    >
-                        <p class="text-sm">
-                            AI music:
-                            <span class="text-muted-foreground capitalize">{{
-                                video.music_generation?.status ??
-                                'not generated'
-                            }}</span>
-                        </p>
-                        <p
-                            v-if="video.music_generation?.error"
-                            class="text-xs text-red-700 dark:text-red-300"
-                        >
-                            {{ video.music_generation.error }}
-                        </p>
-                        <audio
-                            v-if="
-                                video.soundtrack &&
-                                video.music_generation?.status === 'completed'
-                            "
-                            :src="video.soundtrack.url"
-                            controls
-                            class="w-full"
-                        />
-                        <template v-if="editable">
-                            <Textarea
-                                v-model="musicPrompt"
-                                rows="2"
-                                maxlength="600"
-                                placeholder="Describe the music"
-                                aria-label="Music prompt"
+                            <Spinner
+                                v-if="soundForm.processing"
+                                class="size-4"
                             />
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                :disabled="
-                                    busy ||
-                                    hasGenerating ||
-                                    !features.video ||
-                                    available < musicCost
-                                "
-                                @click="
-                                    action(
-                                        videos.music.generate(video.id).url,
-                                        { prompt: musicPrompt || null },
-                                    )
-                                "
-                            >
-                                <RefreshCw />
-                                {{
-                                    video.music_generation
-                                        ? 'Regenerate'
-                                        : 'Generate'
-                                }}
-                                music · {{ musicCost }} credits
-                            </Button>
-                        </template>
-                    </div>
+                            <Check v-else-if="!soundForm.isDirty" />
+                            {{
+                                soundForm.isDirty
+                                    ? 'Save sound settings'
+                                    : 'Sound settings saved'
+                            }}
+                        </Button>
+                    </fieldset>
                 </section>
 
                 <!-- Publish -->

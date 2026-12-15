@@ -2,6 +2,7 @@
 import type { LucideIcon } from '@lucide/vue';
 import { useIntervalFn } from '@vueuse/core';
 import { computed, ref } from 'vue';
+import ProgressBorder from '@/components/ProgressBorder.vue';
 
 const props = defineProps<{
     icon: LucideIcon;
@@ -12,6 +13,8 @@ const props = defineProps<{
     hint?: string;
     /** When the work began, so a reload does not restart the clock. */
     since?: string | null;
+    /** A slim one-line version that does not push the page around. */
+    compact?: boolean;
 }>();
 
 const opened = Date.now();
@@ -45,7 +48,37 @@ const step = computed(
 </script>
 
 <template>
+    <ProgressBorder v-if="compact" active class="rounded-xl">
+        <div
+            class="flex items-center gap-3 rounded-xl border bg-card px-4 py-3"
+            role="status"
+        >
+            <span
+                class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"
+            >
+                <component
+                    :is="icon"
+                    class="size-4.5 motion-safe:animate-pulse"
+                />
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium">{{ title }}</p>
+                <p class="truncate text-xs text-muted-foreground">
+                    {{ step }}
+                    <span v-if="hint" class="hidden sm:inline">
+                        · {{ hint }}</span
+                    >
+                </p>
+            </div>
+            <span
+                class="shrink-0 text-xs text-muted-foreground tabular-nums"
+                aria-hidden="true"
+                >{{ clock }}</span
+            >
+        </div>
+    </ProgressBorder>
     <div
+        v-else
         class="relative flex flex-col items-center gap-4 overflow-hidden rounded-2xl border bg-card px-6 py-12 text-center shadow-sm"
         role="status"
     >
