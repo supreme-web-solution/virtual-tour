@@ -11,6 +11,7 @@ use App\Enums\ProspectSource;
 use App\Enums\ProspectStage;
 use App\Enums\TourPresence;
 use App\Http\Controllers\Concerns\ResolvesCurrentWorkspace;
+use App\Jobs\Agency\LookupProspectEmail;
 use App\Models\Client;
 use App\Models\CrmActivity;
 use App\Models\OutreachSuppression;
@@ -21,6 +22,7 @@ use App\Models\WebsiteEnquiry;
 use App\Models\Workspace;
 use App\Services\ActivityLogger;
 use App\Services\Agency\CrmTimeline;
+use App\Services\Agency\Discovery\WebsiteEmailLookup;
 use App\Services\Agency\ProspectConverter;
 use App\Services\Agency\ProspectImporter;
 use App\Services\Agency\SalesMessageWriter;
@@ -137,6 +139,8 @@ class ProspectController extends Controller
                 ...$this->present($prospect),
                 'last_contacted_at' => $prospect->last_contacted_at?->toIso8601String(),
                 'unsubscribed' => OutreachSuppression::blocks($workspace->id, $prospect->email),
+                'email_lookup_status' => $prospect->email_lookup_status,
+                'email_lookup_empty' => $prospect->email_lookup_empty,
             ],
             'activities' => $this->timeline->for($prospect)->limit(200)->get()->map(fn (CrmActivity $activity): array => $activity->present($user)),
             'packages' => $workspace->servicePackages()->where('is_active', true)->orderBy('position')->get()
@@ -234,6 +238,47 @@ class ProspectController extends Controller
         $message = __(':imported imported, :skipped skipped (duplicates or rows without a name).', ['imported' => $result['imported'], 'skipped' => $result['skipped']]);
         Inertia::flash('toast', ['type' => $result['imported'] ? 'success' : 'info', 'message' => $message]);
         Inertia::flash('importResult', $result);
+
+        return back();
+    }
+
+    /**
+     * Look for the prospect's public email on its Maps listing, then its
+     * website. Runs in the background; the page checks back until it is done.
+     */
+    public function lookupEmail(Request $request, Prospect $prospect, WebsiteEmailLookup $lookup): RedirectResponse
+    {
+        [, $workspace] = $this->workspaceContext($request, 'edit');
+        $this->ensureBelongs($prospect, $workspace);
+
+        if (filled($prospect->email) || $prospect->email_lookup_status === 'queued') {
+            return back();
+        }
+
+        $website = trim((string) $request->input('website', ''));
+        $website = $website !== '' ? $website : $prospect->website;
+
+        if (blank($website) && blank($prospect->maps_url)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Add a website or a Google Maps link first. The lookup reads the email published there.')]);
+
+            return back();
+        }
+
+        if (! $lookup->isConfigured()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Email lookup is not available right now.')]);
+
+            return back();
+        }
+
+        if (filled($website) && $website !== $prospect->website) {
+            $prospect->website = $website;
+        }
+
+        $prospect->forceFill(['email_lookup_status' => 'queued', 'email_lookup_empty' => false])->save();
+
+        LookupProspectEmail::dispatch($prospect);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Looking up the email.')]);
 
         return back();
     }

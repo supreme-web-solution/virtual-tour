@@ -8,6 +8,7 @@ import {
     FileSignature,
     FileX2,
     MessageSquarePlus,
+    Plus,
     ThumbsUp,
     Undo2,
     Handshake,
@@ -22,7 +23,16 @@ import type { Component } from 'vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
+import InfoHint from '@/components/InfoHint.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate, timeAgo } from '@/lib/format';
 import activityRoutes from '@/routes/activities';
@@ -105,10 +115,22 @@ const placeholder = computed(
         })[form.type as 'note' | 'call' | 'meeting' | 'message'] ?? '',
 );
 
+const composing = ref(false);
+
+const labels: Record<string, string> = {
+    note: 'Note',
+    call: 'What happened on the call?',
+    meeting: 'What happened in the meeting?',
+    message: 'What was in the message?',
+};
+
 function submit(): void {
     form.post(props.storeUrl, {
         preserveScroll: true,
-        onSuccess: () => form.reset('subject', 'body', 'occurred_at'),
+        onSuccess: () => {
+            form.reset('subject', 'body', 'occurred_at');
+            composing.value = false;
+        },
     });
 }
 
@@ -143,64 +165,114 @@ function toggle(id: string): void {
 
 <template>
     <div class="space-y-4">
-        <form
+        <div
             v-if="canEdit"
-            class="space-y-3 rounded-xl border bg-card p-3 shadow-xs"
-            @submit.prevent="submit"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-xs"
         >
-            <div class="flex flex-wrap items-center gap-1">
-                <button
-                    v-for="option in composerTypes"
-                    :key="option.value"
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm transition"
-                    :class="
-                        form.type === option.value
-                            ? 'bg-foreground text-background'
-                            : 'text-muted-foreground hover:bg-muted'
-                    "
-                    @click="form.type = option.value"
-                >
-                    <component :is="icons[option.value]" class="size-3.5" />
-                    {{ option.label }}
-                </button>
-                <NativeSelect
-                    v-if="form.type === 'message'"
-                    v-model="form.channel"
-                    :options="channels"
-                    class="ml-auto h-8 w-36"
-                />
-            </div>
-            <Textarea
-                v-model="form.body"
-                rows="3"
-                maxlength="10000"
-                :placeholder="placeholder"
-            />
-            <InputError :message="form.errors.body || form.errors.channel" />
-            <div class="flex flex-wrap items-center gap-2">
-                <label class="text-xs text-muted-foreground">
-                    When
-                    <input
-                        v-model="form.occurred_at"
-                        type="datetime-local"
-                        class="ml-1 rounded-md border border-input bg-transparent px-2 py-1 text-xs"
+            <p class="text-sm text-muted-foreground">
+                Keep a record of calls, meetings, messages and notes.
+            </p>
+            <Button size="sm" @click="composing = true">
+                <Plus /> Log activity
+            </Button>
+        </div>
+
+        <Dialog v-model:open="composing">
+            <DialogContent class="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Log an activity</DialogTitle>
+                    <DialogDescription>
+                        Add something that happened. Your whole team can see it
+                        on the timeline.
+                    </DialogDescription>
+                </DialogHeader>
+                <form class="space-y-4" @submit.prevent="submit">
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <button
+                            v-for="option in composerTypes"
+                            :key="option.value"
+                            type="button"
+                            class="flex flex-col items-center gap-1.5 rounded-xl border p-3 text-sm transition"
+                            :class="
+                                form.type === option.value
+                                    ? 'border-primary bg-primary/5 text-foreground ring-1 ring-primary'
+                                    : 'bg-card text-muted-foreground hover:text-foreground'
+                            "
+                            @click="form.type = option.value"
+                        >
+                            <span
+                                class="grid size-8 place-items-center rounded-full"
+                                :class="tones[option.value]"
+                                ><component
+                                    :is="icons[option.value]"
+                                    class="size-4"
+                            /></span>
+                            {{ option.label }}
+                        </button>
+                    </div>
+
+                    <label
+                        v-if="form.type === 'message'"
+                        class="grid gap-1.5 text-sm font-medium"
+                    >
+                        Sent through
+                        <NativeSelect
+                            v-model="form.channel"
+                            :options="channels"
+                        />
+                    </label>
+
+                    <label class="grid gap-1.5 text-sm font-medium">
+                        {{ labels[form.type] }}
+                        <Textarea
+                            v-model="form.body"
+                            rows="4"
+                            maxlength="10000"
+                            class="font-normal"
+                            :placeholder="placeholder"
+                        />
+                    </label>
+                    <InputError
+                        :message="form.errors.body || form.errors.channel"
                     />
-                </label>
-                <Button
-                    type="submit"
-                    size="sm"
-                    class="ml-auto"
-                    :disabled="
-                        form.processing ||
-                        (form.type === 'note' && !form.body.trim())
-                    "
-                >
-                    <Loader2 v-if="form.processing" class="animate-spin" />
-                    Add to timeline
-                </Button>
-            </div>
-        </form>
+
+                    <label class="grid gap-1.5 text-sm font-medium">
+                        <span class="flex items-center gap-1.5"
+                            >When did it happen? (optional)
+                            <InfoHint
+                                text="Leave empty to use right now. Set a date and time if you are adding something that already happened."
+                        /></span>
+                        <input
+                            v-model="form.occurred_at"
+                            type="datetime-local"
+                            class="h-9 w-full rounded-md border border-input bg-card px-3 text-sm font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                        />
+                    </label>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            @click="composing = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            :disabled="
+                                form.processing ||
+                                (form.type === 'note' && !form.body.trim())
+                            "
+                        >
+                            <Loader2
+                                v-if="form.processing"
+                                class="animate-spin"
+                            />
+                            Add to timeline
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
 
         <p
             v-if="!activities.length"

@@ -19,10 +19,12 @@ import {
     UserCheck,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import ActivityTimeline from '@/components/crm/ActivityTimeline.vue';
 import ProspectFields from '@/components/crm/ProspectFields.vue';
 import type { ProspectFieldValues } from '@/components/crm/ProspectFields.vue';
 import type { CrmActivity } from '@/components/crm/types';
+import InfoHint from '@/components/InfoHint.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import { Button } from '@/components/ui/button';
@@ -35,6 +37,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { useGenerationStatus } from '@/composables/useGenerationStatus';
 import { formatMoney, timeAgo } from '@/lib/format';
 import clientRoutes from '@/routes/clients';
 import proposalRoutes from '@/routes/proposals';
@@ -66,6 +69,8 @@ type Prospect = {
     created_at: string;
     last_contacted_at: string | null;
     unsubscribed: boolean;
+    email_lookup_status: string;
+    email_lookup_empty: boolean;
 };
 
 type Draft = { subject: string; body: string; kind: string };
@@ -124,6 +129,41 @@ function fieldsFrom(item: Prospect): ProspectFieldValues {
 }
 
 const details = useForm<ProspectFieldValues>(fieldsFrom(props.prospect));
+
+// Email lookup: runs in the background, so check back until it finishes.
+const lookingUpEmail = computed(
+    () => props.prospect.email_lookup_status === 'queued',
+);
+useGenerationStatus(() => lookingUpEmail.value, ['prospect'], 3000);
+
+function findEmail(): void {
+    router.post(
+        prospectRoutes.emailLookup.url(props.prospect.id),
+        { website: details.website.trim() || undefined },
+        { preserveScroll: true },
+    );
+}
+
+watch(
+    () => props.prospect.email_lookup_status,
+    (status, previous) => {
+        if (previous !== 'queued' || status === 'queued') {
+            return;
+        }
+
+        if (props.prospect.email) {
+            details.email = props.prospect.email;
+            details.defaults('email', props.prospect.email);
+            toast.success('Email saved.');
+        } else if (props.prospect.email_lookup_empty) {
+            toast.error('No email was found for this business.');
+        } else if (status === 'failed') {
+            toast.error(
+                'The email lookup could not be completed. Please try again.',
+            );
+        }
+    },
+);
 
 function saveDetails(): void {
     // The stage is changed from the header, so always send the current one.
@@ -217,6 +257,7 @@ const kindChannel: Record<string, string | null> = {
     call_script: null,
 };
 
+const writerOpen = ref(false);
 const logging = ref(false);
 
 function logAsSent(): void {
@@ -239,7 +280,10 @@ function logAsSent(): void {
               },
         {
             preserveScroll: true,
-            onSuccess: () => clearDraft(),
+            onSuccess: () => {
+                clearDraft();
+                writerOpen.value = false;
+            },
             onFinish: () => (logging.value = false),
         },
     );
@@ -259,6 +303,7 @@ function sendEmail(): void {
             onSuccess: () => {
                 confirmSend.value = false;
                 clearDraft();
+                writerOpen.value = false;
             },
             onError: () => (confirmSend.value = false),
         });
@@ -411,198 +456,35 @@ const fieldClass =
 
         <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
             <div class="min-w-0 space-y-6">
-                <!-- Message writer -->
+                <!-- Reach out -->
                 <section
                     v-if="canEdit"
-                    class="@container space-y-4 rounded-xl border bg-card p-4 shadow-xs"
+                    class="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4 shadow-xs"
                 >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-2"
+                    <span
+                        class="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400"
                     >
-                        <div>
-                            <h2 class="flex items-center gap-2 font-medium">
-                                <Sparkles class="size-4 text-violet-500" />
-                                Write a message
-                            </h2>
-                            <p class="text-sm text-muted-foreground">
-                                AI drafts it from this business's details and
-                                your agency profile. Edit it, then send, copy or
-                                log it.
-                            </p>
-                        </div>
+                        <Send class="size-5" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="font-medium">Reach out to this business</h2>
+                        <p class="text-sm text-muted-foreground">
+                            <template v-if="hasDraft"
+                                >You have a message in progress. Open it to keep
+                                editing, send or copy it.</template
+                            >
+                            <template v-else
+                                >Write an email, WhatsApp message or call
+                                script. AI can draft it for you, or you can
+                                write your own.</template
+                            >
+                        </p>
                     </div>
-
-                    <form
-                        class="grid gap-3 @lg:grid-cols-3"
-                        @submit.prevent="write"
-                    >
-                        <label class="grid gap-1.5 text-sm font-medium">
-                            Message
-                            <NativeSelect
-                                v-model="writer.kind"
-                                :options="options.kinds"
-                            />
-                        </label>
-                        <label class="grid gap-1.5 text-sm font-medium">
-                            Tone
-                            <NativeSelect
-                                v-model="writer.tone"
-                                :options="options.tones"
-                            />
-                        </label>
-                        <label class="grid gap-1.5 text-sm font-medium">
-                            Suggest a package
-                            <NativeSelect
-                                v-model="writer.package"
-                                :options="packages"
-                                placeholder="None"
-                            />
-                        </label>
-                        <label
-                            class="grid gap-1.5 text-sm font-medium @lg:col-span-3"
-                        >
-                            Anything to mention? (optional)
-                            <input
-                                v-model="writer.extra"
-                                maxlength="500"
-                                placeholder="e.g. we just did a tour for a hotel nearby, offer a free sample scene"
-                                :class="fieldClass"
-                                class="font-normal"
-                            />
-                        </label>
-                        <div
-                            class="flex flex-wrap items-center gap-3 @lg:col-span-3"
-                        >
-                            <Button
-                                type="submit"
-                                :disabled="
-                                    writer.processing ||
-                                    !ai.available ||
-                                    !canAfford
-                                "
-                            >
-                                <Loader2
-                                    v-if="writer.processing"
-                                    class="animate-spin"
-                                />
-                                <Sparkles v-else />
-                                {{
-                                    hasDraft ? 'Write another' : 'Write with AI'
-                                }}
-                            </Button>
-                            <p class="text-xs text-muted-foreground">
-                                <template v-if="!ai.available"
-                                    >AI writing isn't set up yet. You can still
-                                    write the message yourself below.</template
-                                >
-                                <template v-else-if="!canAfford"
-                                    >You need {{ ai.cost }} credit to write a
-                                    message.</template
-                                >
-                                <template v-else
-                                    >{{ ai.cost }} credit per draft ·
-                                    {{ ai.credits }} left</template
-                                >
-                            </p>
-                        </div>
-                        <InputError
-                            :message="writer.errors.kind"
-                            class="@lg:col-span-3"
-                        />
-                    </form>
-
-                    <div class="space-y-3 border-t pt-4">
-                        <label
-                            v-if="isEmail"
-                            class="grid gap-1.5 text-sm font-medium"
-                        >
-                            Subject
-                            <input
-                                v-model="draft.subject"
-                                maxlength="200"
-                                :class="fieldClass"
-                                class="font-normal"
-                            />
-                        </label>
-                        <label class="grid gap-1.5 text-sm font-medium">
-                            {{
-                                draft.kind === 'call_script'
-                                    ? 'Script'
-                                    : 'Message'
-                            }}
-                            <Textarea
-                                v-model="draft.body"
-                                rows="10"
-                                maxlength="10000"
-                                class="font-normal"
-                                placeholder="Write your message here, or let AI draft it."
-                            />
-                        </label>
-                        <InputError
-                            :message="
-                                emailForm.errors.body ||
-                                emailForm.errors.subject
-                            "
-                        />
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Button
-                                v-if="isEmail"
-                                :disabled="
-                                    !hasDraft ||
-                                    !draft.subject.trim() ||
-                                    !!emailBlocked
-                                "
-                                :title="emailBlocked"
-                                @click="confirmSend = true"
-                                ><Send /> Send email</Button
-                            >
-                            <Button
-                                v-if="
-                                    draft.kind === 'whatsapp' && whatsappNumber
-                                "
-                                :class="
-                                    hasDraft
-                                        ? ''
-                                        : 'pointer-events-none opacity-50'
-                                "
-                                :aria-disabled="!hasDraft"
-                                as-child
-                            >
-                                <a
-                                    :href="whatsappUrl"
-                                    target="_blank"
-                                    rel="noopener"
-                                    ><MessageCircle /> Open in WhatsApp</a
-                                >
-                            </Button>
-                            <Button
-                                variant="outline"
-                                :disabled="!hasDraft"
-                                @click="copy"
-                            >
-                                <Check v-if="copied" />
-                                <Copy v-else />
-                                {{ copied ? 'Copied' : 'Copy' }}
-                            </Button>
-                            <Button
-                                variant="outline"
-                                :disabled="!hasDraft || logging"
-                                @click="logAsSent"
-                            >
-                                {{
-                                    draft.kind === 'call_script'
-                                        ? 'Save to timeline'
-                                        : 'Log as sent'
-                                }}
-                            </Button>
-                            <p
-                                v-if="isEmail && emailBlocked"
-                                class="text-xs text-muted-foreground"
-                            >
-                                {{ emailBlocked }}
-                            </p>
-                        </div>
-                    </div>
+                    <Button @click="writerOpen = true">
+                        <Sparkles v-if="!hasDraft" />
+                        <Send v-else />
+                        {{ hasDraft ? 'Continue message' : 'Write a message' }}
+                    </Button>
                 </section>
 
                 <!-- Timeline -->
@@ -636,6 +518,17 @@ const fieldClass =
                         :options="options"
                         :currency="currency"
                         :disabled="!canEdit"
+                        :email-lookup="
+                            canEdit
+                                ? {
+                                      status: prospect.email_lookup_status,
+                                      empty: prospect.email_lookup_empty,
+                                      mapsUrl:
+                                          details.maps_url || prospect.maps_url,
+                                  }
+                                : undefined
+                        "
+                        @lookup="findEmail"
                     />
                     <div v-if="canEdit" class="flex items-center gap-2">
                         <Button
@@ -659,6 +552,230 @@ const fieldClass =
                 </form>
             </section>
         </div>
+
+        <!-- Write a message -->
+        <Dialog v-model:open="writerOpen">
+            <DialogContent
+                class="max-h-[90vh] gap-5 overflow-y-auto sm:max-w-2xl"
+            >
+                <DialogHeader>
+                    <DialogTitle
+                        >Write a message to {{ prospect.name }}</DialogTitle
+                    >
+                    <DialogDescription>
+                        Choose what to send, let AI draft it if you like, then
+                        edit and send it.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form class="space-y-4" @submit.prevent="write">
+                    <p class="flex items-center gap-2 text-sm font-medium">
+                        <span
+                            class="grid size-5 place-items-center rounded-full bg-primary/10 text-xs text-primary"
+                            >1</span
+                        >
+                        What do you want to send?
+                    </p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button
+                            v-for="kind in options.kinds"
+                            :key="kind.value"
+                            type="button"
+                            class="rounded-full border px-3 py-1.5 text-sm transition"
+                            :class="
+                                writer.kind === kind.value
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'bg-card text-muted-foreground hover:text-foreground'
+                            "
+                            @click="writer.kind = kind.value"
+                        >
+                            {{ kind.label }}
+                        </button>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="grid gap-1.5 text-sm font-medium">
+                            <span class="flex items-center gap-1.5"
+                                >Tone
+                                <InfoHint
+                                    text="How the message sounds. Friendly suits most local businesses. Choose formal for larger companies."
+                            /></span>
+                            <NativeSelect
+                                v-model="writer.tone"
+                                :options="options.tones"
+                            />
+                        </label>
+                        <label class="grid gap-1.5 text-sm font-medium">
+                            <span class="flex items-center gap-1.5"
+                                >Package to suggest
+                                <InfoHint
+                                    text="Pick one of your service packages and the message will mention it. Leave on None to just start a conversation."
+                            /></span>
+                            <NativeSelect
+                                v-model="writer.package"
+                                :options="packages"
+                                placeholder="None"
+                            />
+                        </label>
+                    </div>
+                    <label class="grid gap-1.5 text-sm font-medium">
+                        <span class="flex items-center gap-1.5"
+                            >Anything to mention? (optional)
+                            <InfoHint
+                                text="Add a detail you want in the message, such as a recent job nearby or an offer. AI will work it in."
+                        /></span>
+                        <input
+                            v-model="writer.extra"
+                            maxlength="500"
+                            placeholder="e.g. we just did a tour for a hotel nearby, offer a free sample scene"
+                            :class="fieldClass"
+                            class="font-normal"
+                        />
+                    </label>
+
+                    <div
+                        class="flex flex-wrap items-center gap-3 rounded-xl border border-dashed bg-muted/30 p-3"
+                    >
+                        <Button
+                            type="submit"
+                            :disabled="
+                                writer.processing || !ai.available || !canAfford
+                            "
+                        >
+                            <Loader2
+                                v-if="writer.processing"
+                                class="animate-spin"
+                            />
+                            <Sparkles v-else />
+                            {{
+                                hasDraft
+                                    ? 'Draft another with AI'
+                                    : 'Draft it with AI'
+                            }}
+                        </Button>
+                        <p class="min-w-0 flex-1 text-xs text-muted-foreground">
+                            <template v-if="!ai.available"
+                                >AI drafting isn't set up yet. You can still
+                                write the message yourself below.</template
+                            >
+                            <template v-else-if="!canAfford"
+                                >You need {{ ai.cost }} credit to draft a
+                                message. You can still write it yourself
+                                below.</template
+                            >
+                            <template v-else
+                                >AI writes it from this business's details and
+                                your agency profile. Costs {{ ai.cost }} credit
+                                ({{ ai.credits }} left).</template
+                            >
+                        </p>
+                    </div>
+                    <InputError :message="writer.errors.kind" />
+                </form>
+
+                <div class="space-y-3 border-t pt-4">
+                    <p class="flex items-center gap-2 text-sm font-medium">
+                        <span
+                            class="grid size-5 place-items-center rounded-full bg-primary/10 text-xs text-primary"
+                            >2</span
+                        >
+                        Your message
+                    </p>
+                    <label
+                        v-if="isEmail"
+                        class="grid gap-1.5 text-sm font-medium"
+                    >
+                        Subject
+                        <input
+                            v-model="draft.subject"
+                            maxlength="200"
+                            placeholder="e.g. A virtual tour for your hotel"
+                            :class="fieldClass"
+                            class="font-normal"
+                        />
+                    </label>
+                    <label class="grid gap-1.5 text-sm font-medium">
+                        {{
+                            draft.kind === 'call_script' ? 'Script' : 'Message'
+                        }}
+                        <Textarea
+                            v-model="draft.body"
+                            rows="9"
+                            maxlength="10000"
+                            class="font-normal"
+                            placeholder="Write your message here, or use “Draft it with AI” above."
+                        />
+                    </label>
+                    <InputError
+                        :message="
+                            emailForm.errors.body || emailForm.errors.subject
+                        "
+                    />
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <Button
+                            v-if="isEmail"
+                            :disabled="
+                                !hasDraft ||
+                                !draft.subject.trim() ||
+                                !!emailBlocked
+                            "
+                            :title="emailBlocked"
+                            @click="confirmSend = true"
+                            ><Send /> Send email</Button
+                        >
+                        <Button
+                            v-if="draft.kind === 'whatsapp' && whatsappNumber"
+                            :class="
+                                hasDraft ? '' : 'pointer-events-none opacity-50'
+                            "
+                            :aria-disabled="!hasDraft"
+                            as-child
+                        >
+                            <a
+                                :href="whatsappUrl"
+                                target="_blank"
+                                rel="noopener"
+                                ><MessageCircle /> Open in WhatsApp</a
+                            >
+                        </Button>
+                        <Button
+                            variant="outline"
+                            :disabled="!hasDraft"
+                            @click="copy"
+                        >
+                            <Check v-if="copied" />
+                            <Copy v-else />
+                            {{ copied ? 'Copied' : 'Copy' }}
+                        </Button>
+                        <span class="inline-flex items-center gap-1">
+                            <Button
+                                variant="outline"
+                                :disabled="!hasDraft || logging"
+                                @click="logAsSent"
+                            >
+                                {{
+                                    draft.kind === 'call_script'
+                                        ? 'Save to timeline'
+                                        : 'Log as sent'
+                                }}
+                            </Button>
+                            <InfoHint
+                                text="Use this after you sent the message yourself, for example from your phone. It adds the message to this business's timeline so your team can see it."
+                            />
+                        </span>
+                    </div>
+                    <p
+                        v-if="isEmail && emailBlocked"
+                        class="flex items-start gap-1.5 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300"
+                    >
+                        {{ emailBlocked }}
+                        Use the small search button in the Email box on the
+                        right to find it.
+                    </p>
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="confirmSend">
             <DialogContent class="sm:max-w-md">

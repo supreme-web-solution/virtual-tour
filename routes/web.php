@@ -99,6 +99,7 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::get('prospects/{prospect}', [ProspectController::class, 'show'])->name('prospects.show');
     Route::put('prospects/{prospect}', [ProspectController::class, 'update'])->name('prospects.update');
     Route::delete('prospects/{prospect}', [ProspectController::class, 'destroy'])->name('prospects.destroy');
+    Route::post('prospects/{prospect}/email-lookup', [ProspectController::class, 'lookupEmail'])->middleware('throttle:10,1')->name('prospects.email-lookup');
     Route::patch('prospects/{prospect}/stage', [ProspectController::class, 'stage'])->name('prospects.stage');
     Route::post('prospects/{prospect}/activities', [CrmActivityController::class, 'storeForProspect'])->name('prospects.activities.store');
     Route::post('prospects/{prospect}/write', [OutreachController::class, 'write'])->middleware('throttle:20,1')->name('prospects.write');

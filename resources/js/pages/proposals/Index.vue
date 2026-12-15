@@ -108,6 +108,9 @@ function filter(status: ProposalStatus | null): void {
                             </th>
                             <th class="px-4 py-2.5 font-medium">Opened</th>
                             <th class="px-4 py-2.5 font-medium">Updated</th>
+                            <th class="w-28 px-4 py-2.5 text-right font-medium">
+                                <span class="sr-only">Actions</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -161,10 +164,21 @@ function filter(status: ProposalStatus | null): void {
                             <td class="px-4 py-3 text-muted-foreground">
                                 {{ timeAgo(proposal.updated_at) }}
                             </td>
+                            <td class="px-4 py-3 text-right">
+                                <Button size="sm" variant="outline" as-child>
+                                    <Link
+                                        :href="
+                                            proposalRoutes.edit.url(proposal.id)
+                                        "
+                                        @click.stop
+                                        ><Eye /> View</Link
+                                    >
+                                </Button>
+                            </td>
                         </tr>
                         <tr v-if="!proposals.length">
                             <td
-                                colspan="5"
+                                colspan="6"
                                 class="px-4 py-10 text-center text-muted-foreground"
                             >
                                 No

@@ -361,17 +361,24 @@ const statusLabel: Record<SearchStatus, string> = {
                             >· {{ item.where }}</span
                         >
                         <span
-                            class="shrink-0 text-xs text-muted-foreground tabular-nums"
+                            class="flex shrink-0 items-center gap-1 text-xs tabular-nums"
                         >
-                            <template v-if="item.status === 'completed'"
-                                >({{ item.results_count }} found<template
-                                    v-if="item.added_count"
+                            <template v-if="item.status === 'completed'">
+                                <span
+                                    class="rounded-full bg-sky-500/15 px-1.5 py-0.5 font-medium text-sky-700 dark:text-sky-300"
+                                    >{{ item.results_count }} found</span
                                 >
-                                    · {{ item.added_count }} added</template
-                                >)</template
-                            >
-                            <template v-else
-                                >({{ statusLabel[item.status] }})</template
+                                <span
+                                    v-if="item.added_count"
+                                    class="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-medium text-emerald-700 dark:text-emerald-300"
+                                    ><Check class="size-3" />{{
+                                        item.added_count
+                                    }}
+                                    added</span
+                                >
+                            </template>
+                            <span v-else class="text-muted-foreground"
+                                >({{ statusLabel[item.status] }})</span
                             >
                         </span>
                     </button>

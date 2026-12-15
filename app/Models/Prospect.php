@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $category
  * @property string|null $contact_name
  * @property string|null $email
+ * @property string $email_lookup_status
+ * @property bool $email_lookup_empty
  * @property string|null $phone
  * @property string|null $website
  * @property string|null $address
@@ -68,6 +70,7 @@ class Prospect extends Model
             'stage' => ProspectStage::class,
             'source' => ProspectSource::class,
             'rating' => 'decimal:1',
+            'email_lookup_empty' => 'boolean',
             'retrieved_at' => 'datetime',
             'last_contacted_at' => 'datetime',
         ];

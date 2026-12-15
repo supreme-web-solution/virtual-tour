@@ -12,6 +12,7 @@ use App\Contracts\Video\VideoGenerationProvider;
 use App\Contracts\Video\VideoRenderer;
 use App\Models\User;
 use App\Services\Agency\Discovery\MindcaseFinder;
+use App\Services\Agency\Discovery\WebsiteEmailLookup;
 use App\Services\AI\OpenAIProvider;
 use App\Services\Billing\EntitlementService;
 use App\Services\Domains\BrandPresenter;
@@ -51,6 +52,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(MediaStorage::class, CloudinaryMediaStorage::class);
         $this->app->bind(StructuredOutputProvider::class, OpenAIProvider::class);
         $this->app->bind(BusinessFinder::class, fn (): MindcaseFinder => new MindcaseFinder(
+            apiKey: config('services.mindcase.key'),
+            baseUrl: (string) config('services.mindcase.base_url'),
+        ));
+        $this->app->bind(WebsiteEmailLookup::class, fn (): WebsiteEmailLookup => new WebsiteEmailLookup(
             apiKey: config('services.mindcase.key'),
             baseUrl: (string) config('services.mindcase.base_url'),
         ));

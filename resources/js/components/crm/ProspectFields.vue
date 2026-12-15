@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import type { InertiaForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { LoaderCircle, MailSearch } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
+import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { Option } from '@/types';
 
 export type ProspectFieldValues = {
@@ -39,23 +48,91 @@ const props = defineProps<{
     currency: string;
     disabled?: boolean;
     withStage?: boolean;
+    /** Shows the small "find email" button inside the email box. */
+    emailLookup?: {
+        status: string;
+        empty: boolean;
+        mapsUrl: string | null;
+    };
 }>();
 
+const emit = defineEmits<{ lookup: [] }>();
+
+const lookingUp = computed(() => props.emailLookup?.status === 'queued');
+const lookupLocked = computed(
+    () =>
+        lookingUp.value ||
+        props.emailLookup?.empty === true ||
+        props.disabled === true,
+);
+const hasEmail = computed(() => props.form.email.trim() !== '');
+
 const textFields = [
-    { key: 'name', label: 'Business name', type: 'text', max: 160, wide: true },
-    { key: 'contact_name', label: 'Contact person', type: 'text', max: 120 },
-    { key: 'email', label: 'Email', type: 'email', max: 255 },
-    { key: 'phone', label: 'Phone', type: 'tel', max: 40 },
-    { key: 'website', label: 'Website', type: 'url', max: 255 },
-    { key: 'address', label: 'Address', type: 'text', max: 255, wide: true },
-    { key: 'city', label: 'City', type: 'text', max: 80 },
-    { key: 'country', label: 'Country', type: 'text', max: 80 },
+    {
+        key: 'name',
+        label: 'Business name',
+        type: 'text',
+        max: 160,
+        wide: true,
+        placeholder: 'e.g. Seaside Boutique Hotel',
+    },
+    {
+        key: 'contact_name',
+        label: 'Contact person',
+        type: 'text',
+        max: 120,
+        placeholder: 'e.g. Jordan Smith',
+    },
+    {
+        key: 'email',
+        label: 'Email',
+        type: 'email',
+        max: 255,
+        placeholder: 'e.g. hello@business.com',
+    },
+    {
+        key: 'phone',
+        label: 'Phone',
+        type: 'tel',
+        max: 40,
+        placeholder: 'e.g. +1 555 0100',
+    },
+    {
+        key: 'website',
+        label: 'Website',
+        type: 'url',
+        max: 255,
+        placeholder: 'https://business.com',
+    },
+    {
+        key: 'address',
+        label: 'Address',
+        type: 'text',
+        max: 255,
+        wide: true,
+        placeholder: 'e.g. 12 Ocean Drive',
+    },
+    {
+        key: 'city',
+        label: 'City',
+        type: 'text',
+        max: 80,
+        placeholder: 'e.g. Miami',
+    },
+    {
+        key: 'country',
+        label: 'Country',
+        type: 'text',
+        max: 80,
+        placeholder: 'e.g. United States',
+    },
     {
         key: 'maps_url',
         label: 'Google Maps link',
         type: 'url',
         max: 2000,
         wide: true,
+        placeholder: 'https://www.google.com/maps/place/…',
     },
 ] as const;
 
@@ -76,14 +153,85 @@ function errorFor(key: string): string | undefined {
             :class="'wide' in field ? 'sm:col-span-2' : ''"
         >
             {{ field.label }}
-            <input
-                v-model="form[field.key]"
-                :type="field.type"
-                :maxlength="field.max"
-                :required="field.key === 'name'"
-                :disabled="disabled"
-                :class="fieldClass"
-            />
+            <div class="relative">
+                <input
+                    v-model="form[field.key]"
+                    :type="field.type"
+                    :maxlength="field.max"
+                    :required="field.key === 'name'"
+                    :disabled="disabled"
+                    :class="[
+                        fieldClass,
+                        field.key === 'email' && emailLookup && !hasEmail
+                            ? 'pr-10'
+                            : '',
+                    ]"
+                    :placeholder="field.placeholder"
+                />
+                <TooltipProvider
+                    v-if="field.key === 'email' && emailLookup && !hasEmail"
+                    :delay-duration="150"
+                >
+                    <Tooltip>
+                        <TooltipTrigger as-child>
+                            <span
+                                class="absolute top-1/2 right-1.5 inline-flex -translate-y-1/2"
+                                :class="
+                                    lookupLocked
+                                        ? 'cursor-not-allowed'
+                                        : 'cursor-pointer'
+                                "
+                            >
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    class="size-6 rounded-md"
+                                    :class="
+                                        lookupLocked
+                                            ? 'pointer-events-none'
+                                            : ''
+                                    "
+                                    :disabled="lookupLocked"
+                                    aria-label="Find email"
+                                    data-test="find-email"
+                                    @click="emit('lookup')"
+                                >
+                                    <LoaderCircle
+                                        v-if="lookingUp"
+                                        class="size-3.5 animate-spin"
+                                    />
+                                    <MailSearch v-else class="size-3.5" />
+                                </Button>
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent class="max-w-72 text-left font-normal">
+                            <template v-if="lookingUp">
+                                Looking up the email. You can leave this page.
+                                The button stays off until it finishes.
+                            </template>
+                            <template v-else-if="emailLookup.empty">
+                                No email was found for this business. Check its
+                                live Google Maps listing too, because it may
+                                have been updated. Copy the email, paste it here
+                                and save.
+                                <a
+                                    v-if="emailLookup.mapsUrl"
+                                    :href="emailLookup.mapsUrl"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="mt-1 block underline"
+                                    >Open the Maps listing</a
+                                >
+                            </template>
+                            <template v-else>
+                                Find the email this business publishes on its
+                                Google Maps listing or its website. Add a
+                                website or a Maps link first.
+                            </template>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            </div>
             <InputError :message="errorFor(field.key)" />
         </label>
 

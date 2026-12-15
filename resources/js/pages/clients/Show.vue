@@ -84,6 +84,7 @@ function save(): void {
 }
 
 const attachId = ref('');
+const linking = ref(false);
 
 function attach(): void {
     if (!attachId.value) {
@@ -95,7 +96,10 @@ function attach(): void {
         { attach: [attachId.value] },
         {
             preserveScroll: true,
-            onSuccess: () => (attachId.value = ''),
+            onSuccess: () => {
+                attachId.value = '';
+                linking.value = false;
+            },
         },
     );
 }
@@ -193,24 +197,13 @@ function destroy(): void {
                             Spaces you photograph for this client.
                         </p>
                     </div>
-                    <div
+                    <Button
                         v-if="canEdit && unassignedProperties.length"
-                        class="flex items-center gap-2"
+                        size="sm"
+                        variant="outline"
+                        @click="linking = true"
+                        ><Link2 /> Link a property</Button
                     >
-                        <NativeSelect
-                            v-model="attachId"
-                            :options="unassignedProperties"
-                            placeholder="Link a property…"
-                            class="w-56"
-                        />
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            :disabled="!attachId"
-                            @click="attach"
-                            ><Link2 /> Link</Button
-                        >
-                    </div>
                 </div>
 
                 <div
@@ -317,6 +310,36 @@ function destroy(): void {
                 </form>
             </section>
         </div>
+
+        <Dialog v-model:open="linking">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle
+                        >Link a property to {{ client.name }}</DialogTitle
+                    >
+                    <DialogDescription>
+                        Choose a property you photograph for this client. Its
+                        tours will show up on this page.
+                    </DialogDescription>
+                </DialogHeader>
+                <label class="grid gap-1.5 text-sm font-medium">
+                    Property
+                    <NativeSelect
+                        v-model="attachId"
+                        :options="unassignedProperties"
+                        placeholder="Choose a property…"
+                    />
+                </label>
+                <DialogFooter>
+                    <Button variant="ghost" @click="linking = false"
+                        >Cancel</Button
+                    >
+                    <Button :disabled="!attachId" @click="attach"
+                        ><Link2 /> Link property</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="confirmDelete">
             <DialogContent class="sm:max-w-sm">
