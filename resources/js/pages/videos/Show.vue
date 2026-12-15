@@ -40,7 +40,7 @@ import { Textarea } from '@/components/ui/textarea';
 import WorkingState from '@/components/WorkingState.vue';
 import { useGenerationStatus } from '@/composables/useGenerationStatus';
 import videos from '@/routes/videos';
-import CommentsPanel from '@/components/CommentsPanel.vue';
+import CommentsButton from '@/components/CommentsButton.vue';
 import type {
     TeamComments,
     VideoLimits,
@@ -346,6 +346,7 @@ const frameClass = computed(() =>
             :description="`${video.style_label} · ${video.aspect_ratio} · ${video.requested_duration}s · ${video.status_label}`"
         >
             <template #actions>
+                <CommentsButton :comments="comments" />
                 <Button
                     v-if="can.delete"
                     variant="ghost"
@@ -843,7 +844,6 @@ const frameClass = computed(() =>
             </div>
 
             <aside class="space-y-6">
-                <CommentsPanel :comments="comments" />
                 <!-- Sound -->
                 <section
                     class="overflow-hidden rounded-xl border bg-card shadow-sm"

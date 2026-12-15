@@ -189,6 +189,53 @@ class VideoProjectController extends Controller
     }
 
     /**
+     * Delete several videos at once. Ones the user may not delete are skipped
+     * and reported.
+     */
+    public function destroyMany(Request $request, ActivityLogger $activity): RedirectResponse
+    {
+        Gate::authorize('viewAny', VideoProject::class);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['string', 'distinct'],
+        ]);
+
+        $videos = VideoProject::query()
+            ->where('workspace_id', $user->current_workspace_id)
+            ->whereIn('ulid', $data['ids'])
+            ->get();
+
+        $deleted = 0;
+        $skipped = 0;
+
+        foreach ($videos as $video) {
+            if (! $user->can('delete', $video)) {
+                $skipped++;
+
+                continue;
+            }
+
+            $video->delete();
+            $activity->log($video->workspace_id, $user, 'video.deleted', "Deleted video {$video->title}", $video);
+            $deleted++;
+        }
+
+        $message = trans_choice('Deleted :count video.|Deleted :count videos.', $deleted);
+
+        if ($skipped > 0) {
+            $message .= ' '.trans_choice(':count video could not be deleted by you, so it was kept.|:count videos could not be deleted by you, so they were kept.', $skipped);
+        }
+
+        Inertia::flash('toast', ['type' => $deleted > 0 ? 'success' : 'error', 'message' => $message]);
+
+        return to_route('videos.index');
+    }
+
+    /**
      * Photos and 360° panoramas that can be animated.
      *
      * @return list<array<string, mixed>>

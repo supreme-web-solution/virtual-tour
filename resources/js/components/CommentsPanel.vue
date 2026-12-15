@@ -15,6 +15,8 @@ import type { TeamComments } from '@/types';
 
 const props = defineProps<{
     comments: TeamComments;
+    /** Drop the frame and heading, for use inside a dialog. */
+    bare?: boolean;
 }>();
 
 const reload = { preserveScroll: true, only: ['comments'] };
@@ -57,8 +59,8 @@ function remove(id: string): void {
 </script>
 
 <template>
-    <section class="space-y-3 rounded-lg border p-4">
-        <h2 class="flex items-center gap-2 text-sm font-medium">
+    <section :class="bare ? 'space-y-3' : 'space-y-3 rounded-lg border p-4'">
+        <h2 v-if="!bare" class="flex items-center gap-2 text-sm font-medium">
             <MessageSquare class="size-4" /> Team notes
             <span
                 v-if="comments.items.length"
@@ -66,7 +68,7 @@ function remove(id: string): void {
                 >{{ comments.items.length }}</span
             >
         </h2>
-        <p class="text-xs text-muted-foreground">
+        <p v-if="!bare" class="text-xs text-muted-foreground">
             Only people in this workspace can see these.
         </p>
 

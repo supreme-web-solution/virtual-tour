@@ -54,6 +54,7 @@ class VirtualTourController extends Controller
                 // progress. Closing the create dialog must not leave it stuck.
                 if (! in_array($tour->build_state['stage'] ?? 'ready', ['ready', 'failed'], true)) {
                     $this->builder->status($tour);
+                    $tour->loadCount('scenes')->load(['coverAsset', 'scenes' => fn ($query) => $query->with('mediaAsset')->limit(1)]);
                 }
 
                 return $this->presenter->listItem($tour, $user);

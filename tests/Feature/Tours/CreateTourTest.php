@@ -272,6 +272,35 @@ test('a listing link becomes a property and a tour of its chosen photos', functi
         ->assertJsonPath('tour.scene_count', 2);
 });
 
+test('listing photos become scenes as they are when photo conversion is off', function () {
+    config(['ai.providers.skybox.model_4' => false]);
+    $this->app->instance(HostResolver::class, new FakeHostResolver);
+    $image = imagecreatetruecolor(1200, 800);
+    ob_start();
+    imagejpeg($image);
+    $jpeg = (string) ob_get_clean();
+
+    Http::fake([
+        'https://cdn.example.com/robots.txt' => fn () => Http::response('', 404),
+        'https://cdn.example.com/photos/*' => fn () => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
+    ]);
+
+    $import = PropertyImport::factory()->ready()->create(['workspace_id' => $this->workspace->id, 'user_id' => $this->owner->id]);
+
+    $this->actingAs($this->owner)
+        ->postJson(route('tours.create.link', $import), [
+            'target' => 'new',
+            'details' => $import->details,
+            'image_urls' => ['https://cdn.example.com/photos/living.jpg', 'https://cdn.example.com/photos/kitchen.jpg'],
+            'rights_confirmed' => true,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('tour.stage', 'ready')
+        ->assertJsonPath('tour.scene_count', 2);
+
+    expect(AiGeneration::where('generation_type', GenerationType::PhotoToPanorama)->count())->toBe(0);
+});
+
 test('the old import page and property form pages now open dialogs', function () {
     $this->actingAs($this->owner);
 
@@ -374,5 +403,7 @@ test('the tours list finishes a build whose dialog was closed', function () {
 
     $this->actingAs($this->owner)
         ->get(route('tours.index'))
-        ->assertInertia(fn ($page) => $page->where('tours.data.0.build_stage', null));
+        ->assertInertia(fn ($page) => $page
+            ->where('tours.data.0.build_stage', null)
+            ->where('tours.data.0.scenes_count', 1));
 });

@@ -202,6 +202,7 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::delete('workspaces/{workspace}', [WorkspaceController::class, 'destroy'])->name('workspaces.destroy');
 
     Route::resource('videos', VideoProjectController::class)->except(['edit']);
+    Route::delete('videos', [VideoProjectController::class, 'destroyMany'])->name('videos.destroy-many');
     Route::scopeBindings()->group(function () {
         Route::put('videos/{video}/shots/order', [VideoShotController::class, 'reorder'])->name('videos.shots.reorder');
         Route::patch('videos/{video}/shots/{shot}', [VideoShotController::class, 'update'])->name('videos.shots.update');

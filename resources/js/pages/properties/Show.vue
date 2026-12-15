@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import CommentsPanel from '@/components/CommentsPanel.vue';
+import CommentsButton from '@/components/CommentsButton.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import {
     Bath,
@@ -161,6 +161,7 @@ function openAsset(asset: MediaAsset): void {
                 </div>
             </template>
             <template #actions>
+                <CommentsButton :comments="comments" />
                 <Button
                     v-if="can.upload"
                     variant="outline"
@@ -289,7 +290,6 @@ function openAsset(asset: MediaAsset): void {
             </section>
 
             <aside class="space-y-4">
-                <CommentsPanel :comments="comments" />
                 <div class="rounded-lg border bg-card shadow-sm">
                     <div
                         class="flex items-center justify-between border-b px-4 py-2.5"
