@@ -282,3 +282,12 @@ test('the call agent is told it is an AI and to stop when asked', function () {
     expect($prompt)->toContain('AI assistant')
         ->and($prompt)->toContain('end_call');
 });
+
+test('opening campaigns from a prospect page pre-selects that prospect', function () {
+    $mine = callableProspect($this);
+    $other = Prospect::factory()->create(['phone' => '(254) 883-6000']);
+
+    $this->actingAs($this->owner)->get('/ai-calling/campaigns?prospects='.$mine->ulid.','.$other->ulid)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('preselected', 1)->where('preselected.0.id', $mine->id));
+});

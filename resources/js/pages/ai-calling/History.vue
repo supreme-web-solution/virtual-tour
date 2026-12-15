@@ -299,7 +299,7 @@ function turns(transcript: string) {
                         >Test call</StatusPill
                     >
                     <StatusPill v-if="s.preview_sent" tone="green"
-                        ><MailCheck class="mr-1 inline size-3" />Preview
+                        ><MailCheck class="mr-1 inline size-3" />Sample
                         emailed</StatusPill
                     >
                     <StatusPill

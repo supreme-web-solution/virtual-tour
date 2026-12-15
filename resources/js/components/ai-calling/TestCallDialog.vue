@@ -45,7 +45,7 @@ const from = ref<number | string>('');
 const to = ref('');
 /** The prospect the agent pretends to be ringing. */
 const prospect = ref<number | string>('');
-const prospects = ref<{ id: number; name: string; has_preview: boolean }[]>([]);
+const prospects = ref<{ id: number; name: string }[]>([]);
 
 async function loadLeads() {
     const res = await jsonRequest<{ people: typeof prospects.value }>(
@@ -54,10 +54,7 @@ async function loadLeads() {
 
     if (res.ok) {
         prospects.value = res.data.people;
-        prospect.value =
-            prospects.value.find((l) => l.has_preview)?.id ??
-            prospects.value[0]?.id ??
-            '';
+        prospect.value = prospects.value[0]?.id ?? '';
     }
 }
 const error = ref('');
@@ -239,7 +236,7 @@ async function place() {
         agent_id: Number(agent.value),
         phone_number_id: Number(from.value),
         to: to.value,
-        lead_id: prospect.value ? Number(prospect.value) : null,
+        prospect_id: prospect.value ? Number(prospect.value) : null,
     });
     placing.value = false;
 
@@ -401,8 +398,7 @@ const field =
                             :key="l.id"
                             :value="l.id"
                         >
-                            {{ l.name
-                            }}{{ l.has_preview ? ' · has preview' : '' }}
+                            {{ l.name }}
                         </option>
                     </AppSelect>
                     <span

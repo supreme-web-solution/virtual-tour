@@ -36,12 +36,10 @@ const filters = reactive({
     search_id: '' as number | string,
     status: '',
     no_email: false,
-    has_preview: false,
     not_called: false,
 });
 const toggles = [
     { key: 'no_email', label: 'No email' },
-    { key: 'has_preview', label: 'Has a website preview' },
     { key: 'not_called', label: 'Not reached yet' },
 ] as const;
 

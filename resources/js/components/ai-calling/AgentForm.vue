@@ -60,7 +60,11 @@ const open = reactive({ script: false, knowledge: false, more: false });
 const tpl = computed(() => props.templates[form.value.template]);
 const knowledgeFields: [string, string, string][] = [
     ['company', 'About your agency', 'Who you are and who you help'],
-    ['services', 'What you offer', 'e.g. Website, hosting, updates'],
+    [
+        'services',
+        'What you offer',
+        'e.g. Virtual tours, drone photos, floor plans',
+    ],
     ['pricing', 'Pricing', 'Only prices written here are quoted'],
     [
         'benefits',
@@ -71,7 +75,7 @@ const knowledgeFields: [string, string, string][] = [
     [
         'objections',
         'Common objections',
-        'e.g. "We already have a website" and your reply',
+        'e.g. "We already have photos" and your reply',
     ],
     [
         'next_step',
@@ -579,11 +583,11 @@ const chip = (active: boolean) => [
                 /></span>
                 <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold"
-                        >Email the preview when they ask</span
+                        >Email a sample when they ask</span
                     >
                     <span class="block text-xs text-muted-foreground"
-                        >The agent takes their email on the call and the website
-                        link is sent straight away.</span
+                        >The agent takes their email on the call and a link to a
+                        sample tour is sent straight away.</span
                     >
                 </span>
                 <Switch

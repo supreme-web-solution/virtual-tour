@@ -70,7 +70,6 @@ const props = defineProps<{
     prospects: {
         callable: number;
         no_email: number;
-        with_preview: number;
         bad_number: number;
     };
     /** Owners and admins of the workspace. */
@@ -136,7 +135,7 @@ const hero = computed(() => {
         title: 'Your AI agent is ready',
         text: props.stats.in_progress
             ? `${props.stats.in_progress} ${props.stats.in_progress === 1 ? 'call' : 'calls'} happening now.`
-            : 'It rings your prospects and sells them their website.',
+            : 'It rings your prospects and sells them virtual tours.',
     };
 });
 
@@ -180,7 +179,7 @@ const statCards = [
     { key: 'interested', label: 'Interested', icon: Star, tone: 'violet' },
     {
         key: 'previews_sent',
-        label: 'Previews emailed',
+        label: 'Samples emailed',
         icon: Mail,
         tone: 'emerald',
     },
@@ -278,9 +277,7 @@ const statCards = [
                     </h2>
                     <p class="text-sm text-muted-foreground">
                         {{ prospects.no_email.toLocaleString() }} have no email,
-                        so a call is the way to reach them ·
-                        {{ prospects.with_preview.toLocaleString() }} already
-                        have a website preview
+                        so a call is the way to reach them
                     </p>
                     <p
                         v-if="prospects.bad_number > 0"

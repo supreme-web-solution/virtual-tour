@@ -245,7 +245,7 @@ const needsPublish = (a: Agent) =>
             v-if="!agents.data.length && !showForm"
             :icon="Bot"
             title="Create your first voice agent"
-            description="Pick a caller, name it and publish. It will ring your prospects and sell them their website."
+            description="Pick a caller, name it and publish. It will ring your prospects and sell them virtual tours."
         >
             <Button @click="showForm = true"
                 ><Plus class="mr-2 size-4" /> New agent</Button

@@ -7,7 +7,7 @@ use App\Models\VoiceAgent;
 /**
  * Ready-made agent templates and the prompt builder. Users never write prompts:
  * the wizard collects what they sell and this class assembles the instructions.
- * Every agent sells a website to a local business the workspace found as a prospect.
+ * Every agent sells virtual tours to a business the workspace found as a prospect.
  */
 class VoiceAgentTemplates
 {

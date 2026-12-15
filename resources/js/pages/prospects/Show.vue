@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Check,
@@ -17,6 +17,7 @@ import {
     Star,
     Trash2,
     UserCheck,
+    PhoneCall,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -74,6 +75,8 @@ type Prospect = {
 };
 
 type Draft = { subject: string; body: string; kind: string };
+
+const page = usePage();
 
 const props = defineProps<{
     prospect: Prospect;
@@ -428,6 +431,19 @@ const fieldClass =
             <Button v-if="prospect.phone" size="sm" variant="outline" as-child
                 ><a :href="`tel:${prospect.phone}`"
                     ><Phone /> {{ prospect.phone }}</a
+                ></Button
+            >
+            <Button
+                v-if="
+                    prospect.phone &&
+                    canEdit &&
+                    page.props.workspace?.ai_calling
+                "
+                size="sm"
+                variant="outline"
+                as-child
+                ><Link :href="`/ai-calling/campaigns?prospects=${prospect.id}`"
+                    ><PhoneCall /> Call with AI</Link
                 ></Button
             >
             <Button v-if="whatsappNumber" size="sm" variant="outline" as-child
