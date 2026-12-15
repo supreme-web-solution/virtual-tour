@@ -226,6 +226,7 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::post('tours', [VirtualTourController::class, 'store'])->name('tours.store');
     Route::get('tours/{tour}/edit', [VirtualTourController::class, 'edit'])->name('tours.edit');
     Route::patch('tours/{tour}', [VirtualTourController::class, 'update'])->name('tours.update');
+    Route::delete('tours', [VirtualTourController::class, 'destroyMany'])->name('tours.destroy-many');
     Route::delete('tours/{tour}', [VirtualTourController::class, 'destroy'])->name('tours.destroy');
     Route::get('tours/{tour}/preview', [PublicTourController::class, 'preview'])->name('tours.preview');
     Route::post('tours/{tour}/lead-test', TourLeadTestController::class)->middleware('throttle:5,1')->name('tours.lead-test');

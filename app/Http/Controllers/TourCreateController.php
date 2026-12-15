@@ -54,6 +54,7 @@ class TourCreateController extends Controller
             'features' => [
                 'ai' => $ai->isConfigured(),
                 'panoramas' => $panoramas->isConfigured(),
+                'photo_conversion' => $this->builder->canConvertPhotos(),
             ],
             'prices' => $this->builder->prices(),
             'available' => $credits->available($workspaceId),

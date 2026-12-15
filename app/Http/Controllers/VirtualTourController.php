@@ -180,6 +180,53 @@ class VirtualTourController extends Controller
     }
 
     /**
+     * Delete several tours at once. Tours the user may not delete are kept
+     * and reported.
+     */
+    public function destroyMany(Request $request): RedirectResponse
+    {
+        Gate::authorize('viewAny', VirtualTour::class);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['string', 'distinct'],
+        ]);
+
+        $tours = VirtualTour::query()
+            ->where('workspace_id', $user->current_workspace_id)
+            ->whereIn('ulid', $data['ids'])
+            ->get();
+
+        $deleted = 0;
+        $skipped = 0;
+
+        foreach ($tours as $tour) {
+            if (! $user->can('delete', $tour)) {
+                $skipped++;
+
+                continue;
+            }
+
+            $tour->delete();
+            $this->activity->log($tour->workspace_id, $user, 'tour.deleted', "Deleted tour {$tour->title}", $tour);
+            $deleted++;
+        }
+
+        $message = trans_choice('Deleted :count tour.|Deleted :count tours.', $deleted);
+
+        if ($skipped > 0) {
+            $message .= ' '.trans_choice(':count tour could not be deleted by you, so it was kept.|:count tours could not be deleted by you, so they were kept.', $skipped);
+        }
+
+        Inertia::flash('toast', ['type' => $deleted > 0 ? 'success' : 'error', 'message' => $message]);
+
+        return to_route('tours.index', ['q' => $request->string('q')->toString() ?: null]);
+    }
+
+    /**
      * Panoramas in the workspace that can be added as scenes.
      *
      * @return list<array<string, mixed>>

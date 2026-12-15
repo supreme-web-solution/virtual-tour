@@ -19,6 +19,7 @@ import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { countryOptions } from '@/components/discover/places';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
+import ColorField from '@/components/brand/ColorField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -216,6 +217,91 @@ const initials = computed(
             .join('') || 'A',
 );
 
+const dragging = ref(false);
+
+function dropLogo(event: DragEvent): void {
+    dragging.value = false;
+    const file = event.dataTransfer?.files?.[0];
+
+    if (file) {
+        upload.clear();
+        upload.add([file]);
+        void upload.start('logo', null);
+    }
+}
+
+const themes = [
+    {
+        name: 'Ocean',
+        primary: '#2563eb',
+        secondary: '#0f172a',
+        accent: '#10b981',
+    },
+    {
+        name: 'Sunset',
+        primary: '#ea580c',
+        secondary: '#1c1917',
+        accent: '#f59e0b',
+    },
+    {
+        name: 'Forest',
+        primary: '#059669',
+        secondary: '#052e16',
+        accent: '#84cc16',
+    },
+    {
+        name: 'Royal',
+        primary: '#7c3aed',
+        secondary: '#1e1b4b',
+        accent: '#ec4899',
+    },
+    {
+        name: 'Rose',
+        primary: '#e11d48',
+        secondary: '#1f2937',
+        accent: '#fb7185',
+    },
+    {
+        name: 'Slate',
+        primary: '#334155',
+        secondary: '#0f172a',
+        accent: '#38bdf8',
+    },
+    {
+        name: 'Teal',
+        primary: '#0d9488',
+        secondary: '#042f2e',
+        accent: '#f97316',
+    },
+    {
+        name: 'Gold',
+        primary: '#b45309',
+        secondary: '#1c1917',
+        accent: '#eab308',
+    },
+];
+
+type Theme = (typeof themes)[number];
+
+const isTheme = (theme: Theme): boolean =>
+    form.primary_color.toLowerCase() === theme.primary &&
+    form.secondary_color.toLowerCase() === theme.secondary &&
+    form.accent_color.toLowerCase() === theme.accent;
+
+function applyTheme(theme: Theme): void {
+    form.primary_color = theme.primary;
+    form.secondary_color = theme.secondary;
+    form.accent_color = theme.accent;
+}
+
+const previewSlug = computed(
+    () =>
+        form.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '') || 'your-agency',
+);
+
 const marketLabels = computed(() =>
     props.markets
         .filter((market) => form.markets.includes(market.value))
@@ -381,150 +467,290 @@ const progress = computed(() =>
                     <!-- 2. Brand -->
                     <div
                         v-else-if="current.key === 'brand'"
-                        class="mt-6 space-y-6"
+                        class="mt-6 space-y-7"
                     >
-                        <div class="flex items-center gap-4">
-                            <div
-                                class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted"
-                            >
-                                <img
-                                    v-if="logoPreview"
-                                    :src="logoPreview"
-                                    alt=""
-                                    class="size-full object-contain"
-                                />
-                                <ImagePlus
-                                    v-else
-                                    class="size-6 text-muted-foreground"
-                                />
-                            </div>
-                            <div class="space-y-2">
-                                <div class="flex flex-wrap gap-2">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        :disabled="upload.running.value"
-                                        @click="logoInput?.click()"
-                                    >
-                                        <Loader2
-                                            v-if="upload.running.value"
-                                            class="animate-spin"
-                                        />
-                                        <Upload v-else />
-                                        {{
-                                            upload.running.value
-                                                ? 'Uploading…'
-                                                : logoPreview
-                                                  ? 'Replace logo'
-                                                  : 'Upload logo'
-                                        }}
-                                    </Button>
-                                    <Button
-                                        v-if="logoPreview"
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        @click="removeLogo"
-                                        >Remove</Button
-                                    >
-                                </div>
-                                <p class="text-xs text-muted-foreground">
-                                    PNG, JPG or SVG. You can skip this and add
-                                    it later.
-                                </p>
-                                <InputError
-                                    :message="
-                                        logoError ?? form.errors.logo_asset_id
-                                    "
-                                />
-                            </div>
-                            <input
-                                ref="logoInput"
-                                type="file"
-                                accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                                class="hidden"
-                                @change="pickLogo"
-                            />
-                        </div>
+                        <p class="text-sm text-muted-foreground">
+                            Your logo and colours appear on your website,
+                            proposals and invoices. You can change them any
+                            time.
+                        </p>
 
-                        <div class="grid gap-3 sm:grid-cols-3">
-                            <label
-                                v-for="colour in [
-                                    {
-                                        key: 'primary_color',
-                                        label: 'Primary',
-                                    },
-                                    {
-                                        key: 'secondary_color',
-                                        label: 'Secondary',
-                                    },
-                                    { key: 'accent_color', label: 'Accent' },
-                                ] as const"
-                                :key="colour.key"
-                                class="grid gap-1.5 text-sm"
-                            >
-                                {{ colour.label }}
-                                <span
-                                    class="flex items-center gap-2 rounded-md border p-1.5"
-                                >
-                                    <input
-                                        v-model="form[colour.key]"
-                                        type="color"
-                                        class="h-8 w-10 cursor-pointer rounded border-0 bg-transparent"
-                                    />
-                                    <span
-                                        class="font-mono text-xs text-muted-foreground uppercase"
-                                        >{{ form[colour.key] }}</span
-                                    >
-                                </span>
-                            </label>
-                        </div>
-
-                        <!-- Live preview -->
-                        <div class="overflow-hidden rounded-xl border">
+                        <!-- Logo -->
+                        <div class="space-y-2">
+                            <p class="text-sm font-medium">Logo</p>
                             <div
-                                class="flex items-center gap-3 px-4 py-3 text-white"
-                                :style="{ background: form.secondary_color }"
+                                class="flex flex-wrap items-center gap-5 rounded-2xl border border-dashed bg-muted/30 p-4 transition"
+                                :class="
+                                    dragging
+                                        ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30'
+                                        : ''
+                                "
+                                @dragover.prevent="dragging = true"
+                                @dragleave="dragging = false"
+                                @drop.prevent="dropLogo"
                             >
-                                <span
-                                    class="flex size-8 items-center justify-center overflow-hidden rounded-md bg-white/15 text-xs font-semibold"
+                                <div
+                                    class="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-card shadow-xs"
                                 >
                                     <img
                                         v-if="logoPreview"
                                         :src="logoPreview"
                                         alt=""
-                                        class="size-full object-contain"
+                                        class="size-full object-contain p-2"
                                     />
-                                    <template v-else>{{ initials }}</template>
-                                </span>
-                                <span class="truncate text-sm font-semibold">{{
-                                    form.name || 'Your agency'
-                                }}</span>
+                                    <span
+                                        v-else
+                                        class="flex size-full items-center justify-center text-2xl font-semibold text-white"
+                                        :style="{
+                                            background: `linear-gradient(135deg, ${form.primary_color}, ${form.accent_color})`,
+                                        }"
+                                        >{{ initials }}</span
+                                    >
+                                </div>
+                                <div class="min-w-0 flex-1 space-y-2">
+                                    <p class="text-sm">
+                                        <span class="font-medium">{{
+                                            logoPreview
+                                                ? 'Looking good.'
+                                                : 'Drop your logo here'
+                                        }}</span>
+                                        {{ ' ' }}
+                                        <span class="text-muted-foreground">{{
+                                            logoPreview
+                                                ? 'Replace it any time.'
+                                                : 'or choose a file.'
+                                        }}</span>
+                                    </p>
+                                    <div class="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            :variant="
+                                                logoPreview
+                                                    ? 'outline'
+                                                    : 'default'
+                                            "
+                                            size="sm"
+                                            :disabled="upload.running.value"
+                                            @click="logoInput?.click()"
+                                        >
+                                            <Loader2
+                                                v-if="upload.running.value"
+                                                class="animate-spin"
+                                            />
+                                            <Upload v-else />
+                                            {{
+                                                upload.running.value
+                                                    ? 'Uploading…'
+                                                    : logoPreview
+                                                      ? 'Replace logo'
+                                                      : 'Choose a file'
+                                            }}
+                                        </Button>
+                                        <Button
+                                            v-if="logoPreview"
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            @click="removeLogo"
+                                            >Remove</Button
+                                        >
+                                    </div>
+                                    <p class="text-xs text-muted-foreground">
+                                        PNG, JPG, WebP or SVG. No logo yet? Skip
+                                        it: we show your initials until you add
+                                        one.
+                                    </p>
+                                    <InputError
+                                        :message="
+                                            logoError ??
+                                            form.errors.logo_asset_id
+                                        "
+                                    />
+                                </div>
+                                <input
+                                    ref="logoInput"
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                                    class="hidden"
+                                    @change="pickLogo"
+                                />
                             </div>
-                            <div class="space-y-3 bg-background p-4">
-                                <p class="text-sm font-medium">
-                                    {{
-                                        form.tagline ||
-                                        'Immersive 360° virtual tours'
-                                    }}
-                                </p>
-                                <div class="flex gap-2">
+                        </div>
+
+                        <!-- Colours -->
+                        <div class="space-y-3">
+                            <p class="text-sm font-medium">Colours</p>
+                            <div
+                                class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                                role="group"
+                                aria-label="Colour themes"
+                            >
+                                <button
+                                    v-for="theme in themes"
+                                    :key="theme.name"
+                                    type="button"
+                                    class="flex flex-col gap-2 rounded-xl border p-2.5 text-left transition hover:border-foreground/30"
+                                    :class="
+                                        isTheme(theme)
+                                            ? 'border-sky-500 bg-sky-50 ring-1 ring-sky-500 dark:bg-sky-950/30'
+                                            : 'bg-card'
+                                    "
+                                    :aria-pressed="isTheme(theme)"
+                                    @click="applyTheme(theme)"
+                                >
                                     <span
-                                        class="rounded-md px-3 py-1.5 text-xs font-medium text-white"
-                                        :style="{
-                                            background: form.primary_color,
-                                        }"
-                                        >Book a tour</span
+                                        class="flex h-7 overflow-hidden rounded-lg ring-1 ring-black/10"
                                     >
+                                        <span
+                                            class="flex-[2]"
+                                            :style="{
+                                                background: theme.primary,
+                                            }"
+                                        />
+                                        <span
+                                            class="flex-1"
+                                            :style="{
+                                                background: theme.secondary,
+                                            }"
+                                        />
+                                        <span
+                                            class="flex-1"
+                                            :style="{
+                                                background: theme.accent,
+                                            }"
+                                        />
+                                    </span>
                                     <span
-                                        class="rounded-md border px-3 py-1.5 text-xs font-medium"
-                                        :style="{
-                                            borderColor: form.accent_color,
-                                            color: form.accent_color,
-                                        }"
-                                        >See our work</span
+                                        class="flex items-center justify-between text-xs font-medium"
+                                        >{{ theme.name
+                                        }}<Check
+                                            v-if="isTheme(theme)"
+                                            class="size-3.5 text-sky-600"
+                                    /></span>
+                                </button>
+                            </div>
+
+                            <div class="grid gap-3 sm:grid-cols-3">
+                                <ColorField
+                                    v-model="form.primary_color"
+                                    label="Main colour"
+                                />
+                                <ColorField
+                                    v-model="form.secondary_color"
+                                    label="Dark colour"
+                                />
+                                <ColorField
+                                    v-model="form.accent_color"
+                                    label="Highlight"
+                                />
+                            </div>
+                            <InputError
+                                :message="
+                                    form.errors.primary_color ??
+                                    form.errors.secondary_color ??
+                                    form.errors.accent_color
+                                "
+                            />
+                        </div>
+
+                        <!-- Live preview -->
+                        <div class="space-y-2">
+                            <p class="text-sm font-medium">Preview</p>
+                            <div
+                                class="overflow-hidden rounded-2xl border shadow-sm"
+                            >
+                                <div
+                                    class="flex items-center gap-1.5 border-b bg-muted/60 px-3 py-2"
+                                >
+                                    <span
+                                        class="size-2.5 rounded-full bg-red-400/70"
+                                    />
+                                    <span
+                                        class="size-2.5 rounded-full bg-amber-400/70"
+                                    />
+                                    <span
+                                        class="size-2.5 rounded-full bg-emerald-400/70"
+                                    />
+                                    <span
+                                        class="mx-auto truncate rounded-md bg-background px-3 py-0.5 text-[11px] text-muted-foreground"
+                                        >tourverse.com/{{ previewSlug }}</span
                                     >
+                                </div>
+                                <div
+                                    class="space-y-4 px-5 py-6 text-white"
+                                    :style="{
+                                        background: `linear-gradient(135deg, ${form.secondary_color} 55%, ${form.primary_color})`,
+                                    }"
+                                >
+                                    <div class="flex items-center gap-2.5">
+                                        <span
+                                            class="flex size-8 items-center justify-center overflow-hidden rounded-lg bg-white/15 text-xs font-semibold"
+                                        >
+                                            <img
+                                                v-if="logoPreview"
+                                                :src="logoPreview"
+                                                alt=""
+                                                class="size-full object-contain"
+                                            />
+                                            <template v-else>{{
+                                                initials
+                                            }}</template>
+                                        </span>
+                                        <span
+                                            class="truncate text-sm font-semibold"
+                                            >{{
+                                                form.name || 'Your agency'
+                                            }}</span
+                                        >
+                                    </div>
+                                    <p
+                                        class="max-w-sm text-xl leading-snug font-semibold"
+                                    >
+                                        {{
+                                            form.tagline ||
+                                            'Immersive 360° virtual tours'
+                                        }}
+                                    </p>
+                                    <div class="flex flex-wrap gap-2">
+                                        <span
+                                            class="rounded-lg px-3.5 py-2 text-xs font-semibold text-white shadow-sm"
+                                            :style="{
+                                                background: form.primary_color,
+                                            }"
+                                            >Book a tour</span
+                                        >
+                                        <span
+                                            class="rounded-lg border px-3.5 py-2 text-xs font-semibold"
+                                            :style="{
+                                                borderColor: form.accent_color,
+                                                color: form.accent_color,
+                                            }"
+                                            >See our work</span
+                                        >
+                                    </div>
+                                </div>
+                                <div
+                                    class="grid grid-cols-3 gap-2 bg-background p-3"
+                                >
+                                    <span
+                                        v-for="n in 3"
+                                        :key="n"
+                                        class="space-y-1.5 rounded-lg border p-2"
+                                    >
+                                        <span
+                                            class="block h-8 rounded-md"
+                                            :style="{
+                                                background:
+                                                    n === 2
+                                                        ? form.accent_color
+                                                        : form.primary_color,
+                                                opacity: 0.18 + n * 0.12,
+                                            }"
+                                        />
+                                        <span
+                                            class="block h-1.5 w-3/4 rounded-full bg-muted"
+                                        />
+                                    </span>
                                 </div>
                             </div>
                         </div>

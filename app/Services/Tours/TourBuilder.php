@@ -622,7 +622,10 @@ class TourBuilder
         }
     }
 
-    protected function canConvertPhotos(): bool
+    /**
+     * Photo-to-360 needs the Skybox key and a plan that includes Model 4.
+     */
+    public function canConvertPhotos(): bool
     {
         return $this->panoramaProvider->isConfigured() && (bool) config('ai.providers.skybox.model_4');
     }

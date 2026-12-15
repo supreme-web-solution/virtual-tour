@@ -11,7 +11,7 @@ export type PickableAsset = {
 };
 
 export type CreateOptions = {
-    features: { ai: boolean; panoramas: boolean };
+    features: { ai: boolean; panoramas: boolean; photo_conversion: boolean };
     prices: {
         plan: number;
         text_scene: number;

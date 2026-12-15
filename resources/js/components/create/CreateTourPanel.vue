@@ -14,7 +14,7 @@ import {
     SquareArrowOutUpRight,
     TriangleAlert,
 } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import MediaPickField from '@/components/create/MediaPickField.vue';
 import WorkingState from '@/components/WorkingState.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
@@ -24,13 +24,14 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { useCreateTour } from '@/composables/useCreateTour';
 import { getJson, HttpError, postJson } from '@/lib/http';
 import {
     complete as completeImport,
     show as showImport,
     store as storeImport,
 } from '@/routes/imports';
-import { progress as tourProgress, store as storeTour } from '@/routes/tours';
+import { store as storeTour } from '@/routes/tours';
 import {
     describe as describeRoute,
     link as linkRoute,
@@ -84,11 +85,10 @@ const imageUrls = ref<string[]>([]);
 const rightsConfirmed = ref(false);
 const starting = ref(false);
 const error = ref<string | null>(null);
-const build = ref<TourBuild | null>(null);
-let timer: ReturnType<typeof setTimeout> | undefined;
+// The build is kept outside this panel so it survives closing the dialog.
+const { build, trackBuild, clearBuild } = useCreateTour();
 
 onMounted(loadOptions);
-onBeforeUnmount(() => clearTimeout(timer));
 watch(mode, () => (error.value = null));
 
 async function loadOptions(): Promise<void> {
@@ -104,7 +104,9 @@ const needsAi = computed(
 );
 // Photos are converted to 360° when AI can do it and the user has not opted out.
 const convertingPhotos = computed(
-    () => convertPhotos.value && options.value?.features.panoramas === true,
+    () =>
+        convertPhotos.value &&
+        options.value?.features.photo_conversion === true,
 );
 const unavailable = computed(() => {
     if (!options.value) {
@@ -138,10 +140,10 @@ const credits = computed(() => {
                       photoIds.value.length * prices.photo_scene
                 : 0;
         case 'link':
-            return (
-                (options.value?.features.ai ? prices.analysis : 0) +
-                imageUrls.value.length * prices.photo_scene
-            );
+            return options.value?.features.photo_conversion
+                ? (options.value.features.ai ? prices.analysis : 0) +
+                      imageUrls.value.length * prices.photo_scene
+                : 0;
         default:
             return 0;
     }
@@ -225,9 +227,8 @@ async function generate(): Promise<void> {
                           },
                       );
 
-        build.value = response.tour;
+        trackBuild(response.tour);
         emit('started', response.tour);
-        poll();
     } catch (exception) {
         error.value =
             exception instanceof HttpError
@@ -236,32 +237,6 @@ async function generate(): Promise<void> {
     } finally {
         starting.value = false;
     }
-}
-
-function poll(): void {
-    clearTimeout(timer);
-
-    if (!build.value || build.value.is_finished) {
-        return;
-    }
-
-    timer = setTimeout(async () => {
-        if (!build.value) {
-            return;
-        }
-
-        try {
-            build.value = (
-                await getJson<{ tour: TourBuild }>(
-                    tourProgress.url(build.value.id),
-                )
-            ).tour;
-        } catch {
-            // Keep trying: a slow request should not stop the progress view.
-        }
-
-        poll();
-    }, 3000);
 }
 
 async function readListing(): Promise<void> {
@@ -366,8 +341,7 @@ function startBlank(): void {
 }
 
 function startAgain(): void {
-    clearTimeout(timer);
-    build.value = null;
+    clearBuild();
     description.value = '';
     photoIds.value = [];
     panoramaIds.value = [];
@@ -660,8 +634,18 @@ const placeholders = computed(() =>
                         :property-id="propertyId"
                         @busy="uploading = $event"
                     />
+                    <p
+                        v-if="!options.features.photo_conversion"
+                        class="rounded-lg border bg-muted/40 px-3.5 py-3 text-xs text-muted-foreground"
+                    >
+                        <span class="font-medium text-foreground"
+                            >Photos are used as they are.</span
+                        >
+                        Turning them into 360° scenes with AI is not switched on
+                        for this platform yet.
+                    </p>
                     <label
-                        v-if="options.features.panoramas"
+                        v-else
                         class="flex items-center justify-between gap-3 rounded-lg border bg-card px-3.5 py-3 text-sm"
                     >
                         <span>

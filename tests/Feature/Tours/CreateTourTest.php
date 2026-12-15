@@ -326,3 +326,12 @@ test('flat photos added in the editor are converted to 360° scenes', function (
     expect($tour->scenes()->count())->toBe(0)
         ->and(AiGeneration::where('generation_type', GenerationType::PhotoToPanorama)->count())->toBe(1);
 });
+
+test('the dialog options say whether photos can be turned into 360 scenes', function () {
+    config(['ai.providers.skybox.model_4' => false]);
+
+    $this->actingAs($this->owner)
+        ->getJson(route('tours.create.options'))
+        ->assertOk()
+        ->assertJsonPath('features.photo_conversion', false);
+});

@@ -8,13 +8,17 @@ import {
     Loader2,
     Orbit,
     Plus,
+    Trash2,
     TriangleAlert,
+    X,
 } from '@lucide/vue';
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PaginationLinks from '@/components/PaginationLinks.vue';
+import DeleteToursDialog from '@/components/tours/DeleteToursDialog.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useCreateTour } from '@/composables/useCreateTour';
 import { useGenerationStatus } from '@/composables/useGenerationStatus';
 import { timeAgo } from '@/lib/format';
@@ -56,6 +60,51 @@ const building = computed(() =>
 );
 useGenerationStatus(() => building.value, ['tours'], 5000);
 
+// Tick-to-select. Only tours the user may delete can be ticked.
+const selectedIds = ref<string[]>([]);
+const deletable = computed(() =>
+    props.tours.data.filter((tour) => tour.can.delete),
+);
+const allSelected = computed(
+    () =>
+        deletable.value.length > 0 &&
+        selectedIds.value.length === deletable.value.length,
+);
+
+watch(
+    () => props.tours.data,
+    (list) => {
+        const present = new Set(list.map((tour) => tour.id));
+        selectedIds.value = selectedIds.value.filter((id) => present.has(id));
+    },
+);
+
+function toggle(id: string): void {
+    selectedIds.value = selectedIds.value.includes(id)
+        ? selectedIds.value.filter((value) => value !== id)
+        : [...selectedIds.value, id];
+}
+
+function toggleAll(): void {
+    selectedIds.value = allSelected.value
+        ? []
+        : deletable.value.map((tour) => tour.id);
+}
+
+const deleting = ref<string[]>([]);
+const confirming = ref(false);
+const deletingNames = computed(() =>
+    deleting.value.map(
+        (id) =>
+            props.tours.data.find((tour) => tour.id === id)?.title ?? 'Tour',
+    ),
+);
+
+function askDelete(ids: string[]): void {
+    deleting.value = ids;
+    confirming.value = true;
+}
+
 const stageLabel: Record<string, string> = {
     planning: 'Planning scenes…',
     analysing: 'Reading photos…',
@@ -93,14 +142,60 @@ const stageLabel: Record<string, string> = {
         </p>
 
         <div
+            v-if="deletable.length > 1"
+            class="-mb-2 flex items-center gap-2 text-sm"
+        >
+            <label
+                class="flex cursor-pointer items-center gap-2 text-muted-foreground hover:text-foreground"
+            >
+                <Checkbox
+                    :model-value="allSelected"
+                    aria-label="Select all tours on this page"
+                    @update:model-value="toggleAll"
+                />
+                Select all on this page
+            </label>
+        </div>
+
+        <div
             v-if="props.tours.data.length"
             class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
             <div
                 v-for="tour in props.tours.data"
                 :key="tour.id"
-                class="group overflow-hidden rounded-lg border bg-card"
+                class="group relative overflow-hidden rounded-lg border bg-card transition-shadow"
+                :class="
+                    selectedIds.includes(tour.id)
+                        ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
+                        : 'hover:shadow-md'
+                "
             >
+                <template v-if="tour.can.delete">
+                    <span
+                        class="absolute top-2.5 left-2.5 z-10 grid size-7 place-items-center rounded-md bg-background/90 shadow-sm backdrop-blur transition-opacity"
+                        :class="
+                            selectedIds.length || selectedIds.includes(tour.id)
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+                        "
+                    >
+                        <Checkbox
+                            :model-value="selectedIds.includes(tour.id)"
+                            :aria-label="`Select ${tour.title}`"
+                            @update:model-value="toggle(tour.id)"
+                        />
+                    </span>
+                    <button
+                        type="button"
+                        class="absolute top-2.5 right-2.5 z-10 grid size-8 place-items-center rounded-md bg-background/90 text-muted-foreground opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
+                        :aria-label="`Delete ${tour.title}`"
+                        title="Delete tour"
+                        @click="askDelete([tour.id])"
+                    >
+                        <Trash2 class="size-4" />
+                    </button>
+                </template>
                 <Link :href="tours.edit(tour.id)" class="block">
                     <div class="aspect-[2/1] overflow-hidden bg-muted">
                         <img
@@ -201,5 +296,46 @@ const stageLabel: Record<string, string> = {
         </EmptyState>
 
         <PaginationLinks :paginator="props.tours" />
+
+        <div
+            v-if="selectedIds.length"
+            class="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm shadow-lg"
+        >
+            <span class="font-medium tabular-nums"
+                >{{ selectedIds.length }} selected</span
+            >
+            <button
+                v-if="!allSelected"
+                type="button"
+                class="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                @click="toggleAll"
+            >
+                Select all {{ deletable.length }}
+            </button>
+            <Button
+                size="sm"
+                variant="destructive"
+                class="rounded-full"
+                @click="askDelete(selectedIds)"
+            >
+                <Trash2 /> Delete
+            </Button>
+            <Button
+                size="icon-sm"
+                variant="ghost"
+                class="rounded-full"
+                aria-label="Clear selection"
+                @click="selectedIds = []"
+            >
+                <X />
+            </Button>
+        </div>
+
+        <DeleteToursDialog
+            v-model:open="confirming"
+            :ids="deleting"
+            :names="deletingNames"
+            @done="selectedIds = []"
+        />
     </div>
 </template>
