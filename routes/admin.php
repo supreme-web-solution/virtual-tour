@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAiCallingNumbersController;
+use App\Http\Controllers\Admin\AdminAiCallingSettingsController;
 use App\Http\Controllers\Admin\AgencyController;
 use App\Http\Controllers\Admin\AgencyResourceController;
 use App\Http\Controllers\Admin\CloudflareHostnameController;
@@ -47,6 +49,18 @@ Route::middleware(['auth', 'verified', 'can:admin'])->prefix('admin')->name('adm
         Route::delete('settings/{group}', [SettingsController::class, 'destroy'])->name('settings.destroy');
         Route::post('settings/{group}/test', [SettingsController::class, 'test'])->middleware('throttle:20,1')->name('settings.test');
     });
+
+    Route::get('ai-calling', [AdminAiCallingSettingsController::class, 'index'])->name('ai-calling.settings');
+    Route::put('ai-calling', [AdminAiCallingSettingsController::class, 'update'])->name('ai-calling.settings.update');
+    Route::put('ai-calling/workspaces/{workspace}', [AdminAiCallingSettingsController::class, 'updateWorkspace'])->name('ai-calling.workspaces.update');
+    Route::get('ai-calling/numbers', [AdminAiCallingNumbersController::class, 'index'])->name('ai-calling.numbers');
+    Route::put('ai-calling/numbers/shared', [AdminAiCallingNumbersController::class, 'toggle'])->name('ai-calling.numbers.shared');
+    Route::get('ai-calling/numbers/search', [AdminAiCallingNumbersController::class, 'search'])->name('ai-calling.numbers.search');
+    Route::post('ai-calling/numbers/connect', [AdminAiCallingNumbersController::class, 'connect'])->name('ai-calling.numbers.connect');
+    Route::post('ai-calling/numbers/buy', [AdminAiCallingNumbersController::class, 'buy'])->name('ai-calling.numbers.buy');
+    Route::post('ai-calling/numbers/{number}/retry', [AdminAiCallingNumbersController::class, 'retry'])->whereNumber('number')->name('ai-calling.numbers.retry');
+    Route::patch('ai-calling/numbers/{number}/daily-limit', [AdminAiCallingNumbersController::class, 'dailyLimit'])->whereNumber('number')->name('ai-calling.numbers.daily-limit');
+    Route::delete('ai-calling/numbers/{number}', [AdminAiCallingNumbersController::class, 'destroy'])->whereNumber('number')->name('ai-calling.numbers.destroy');
 
     Route::resource('plans', PlanController::class)->only(['index', 'store', 'update', 'destroy']);
 

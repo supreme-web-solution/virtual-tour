@@ -24,6 +24,9 @@ use App\Services\Panorama\SkyboxPanoramaProvider;
 use App\Services\Platform\PlatformSettings;
 use App\Services\Video\FalVideoProvider;
 use App\Services\Video\Render\FfmpegVideoRenderer;
+use App\Services\Voice\AiCallingSettings;
+use App\Services\Voice\Providers\RetellVoiceProvider;
+use App\Services\Voice\VoiceProviderInterface;
 use App\Support\ProviderConfiguration;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -55,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
             apiKey: config('services.mindcase.key'),
             baseUrl: (string) config('services.mindcase.base_url'),
         ));
+        $this->app->bind(VoiceProviderInterface::class, RetellVoiceProvider::class);
         $this->app->bind(WebsiteEmailLookup::class, fn (): WebsiteEmailLookup => new WebsiteEmailLookup(
             apiKey: config('services.mindcase.key'),
             baseUrl: (string) config('services.mindcase.base_url'),
@@ -87,11 +91,14 @@ class AppServiceProvider extends ServiceProvider
             DevCommands::artisan('queue:listen --queue=default,ai-analysis,panorama,media,video-generation,imports,enhance,video-rendering,analytics --tries=1 --timeout=0', 'queue');
         }
 
+        $this->app->make(AiCallingSettings::class)->applyToConfig();
+
         $this->configureDefaults();
 
         // Platform administrators (admin console). Not a workspace role.
         Gate::define('admin', fn (User $user): bool => (bool) $user->is_admin);
 
+        RateLimiter::for('test-calls', fn (Request $request): Limit => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(60)->by($request->user()?->currentAccessToken()->id ?? $request->ip()));
     }
 

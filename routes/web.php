@@ -6,6 +6,14 @@ use App\Http\Controllers\AI\GenerationController;
 use App\Http\Controllers\AI\PhotoAnalysisController;
 use App\Http\Controllers\AI\PhotoPanoramaController;
 use App\Http\Controllers\AI\ScenePlanController;
+use App\Http\Controllers\AiCalling\ActivityController as AiCallingActivityController;
+use App\Http\Controllers\AiCalling\AgentController as AiCallingAgentController;
+use App\Http\Controllers\AiCalling\CampaignController as AiCallingCampaignController;
+use App\Http\Controllers\AiCalling\HistoryController as AiCallingHistoryController;
+use App\Http\Controllers\AiCalling\NumberController as AiCallingNumberController;
+use App\Http\Controllers\AiCalling\OverviewController as AiCallingOverviewController;
+use App\Http\Controllers\AiCalling\ProspectPickerController as AiCallingProspectPickerController;
+use App\Http\Controllers\AiCalling\TestCallController as AiCallingTestCallController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\BillingCheckoutController;
 use App\Http\Controllers\BillingController;
@@ -52,6 +60,7 @@ use App\Http\Controllers\Videos\VideoActionController;
 use App\Http\Controllers\Videos\VideoProjectController;
 use App\Http\Controllers\Videos\VideoShotController;
 use App\Http\Controllers\VirtualTourController;
+use App\Http\Controllers\Webhooks\RetellWebhookController;
 use App\Http\Controllers\Webhooks\SkyboxWebhookController;
 use App\Http\Controllers\WebsiteController;
 use App\Http\Controllers\WorkspaceController;
@@ -95,6 +104,46 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::post('discover/{search}/add', [DiscoveryController::class, 'add'])->name('discover.add');
     Route::delete('discover', [DiscoveryController::class, 'clear'])->name('discover.clear');
     Route::delete('discover/{search}', [DiscoveryController::class, 'destroy'])->name('discover.destroy');
+    Route::prefix('ai-calling')->name('ai-calling.')->middleware('ai-calling')->group(function () {
+        Route::get('/', [AiCallingOverviewController::class, 'index'])->name('index');
+        Route::post('kill-switch', [AiCallingOverviewController::class, 'toggleKillSwitch'])->name('kill-switch');
+        Route::post('recording', [AiCallingOverviewController::class, 'toggleRecording'])->name('recording');
+        Route::post('call-emails', [AiCallingOverviewController::class, 'toggleCallEmails'])->name('call-emails');
+
+        Route::get('agents', [AiCallingAgentController::class, 'index'])->name('agents.index');
+        Route::post('agents', [AiCallingAgentController::class, 'store'])->name('agents.store');
+        Route::put('agents/{agent}', [AiCallingAgentController::class, 'update'])->whereNumber('agent')->name('agents.update');
+        Route::delete('agents/{agent}', [AiCallingAgentController::class, 'destroy'])->whereNumber('agent')->name('agents.destroy');
+        Route::post('agents/{agent}/publish', [AiCallingAgentController::class, 'publish'])->whereNumber('agent')->name('agents.publish');
+
+        Route::get('campaigns', [AiCallingCampaignController::class, 'index'])->name('campaigns.index');
+        Route::post('campaigns', [AiCallingCampaignController::class, 'store'])->name('campaigns.store');
+        Route::post('campaigns/{campaign}/prospects', [AiCallingCampaignController::class, 'addProspects'])->whereNumber('campaign')->name('campaigns.prospects');
+        Route::post('campaigns/{campaign}/status', [AiCallingCampaignController::class, 'setStatus'])->whereNumber('campaign')->name('campaigns.status');
+        Route::post('campaigns/bulk-delete', [AiCallingCampaignController::class, 'bulkDestroy'])->name('campaigns.bulk-destroy');
+        Route::delete('campaigns/{campaign}', [AiCallingCampaignController::class, 'destroy'])->whereNumber('campaign')->name('campaigns.destroy');
+        Route::get('prospects', AiCallingProspectPickerController::class)->name('prospects');
+
+        Route::post('test-calls', [AiCallingTestCallController::class, 'store'])->middleware('throttle:test-calls')->name('test-calls.store');
+        Route::get('test-calls/active', [AiCallingTestCallController::class, 'active'])->name('test-calls.active');
+        Route::get('test-calls/{session}', [AiCallingTestCallController::class, 'show'])->whereNumber('session')->name('test-calls.show');
+        Route::post('test-calls/{session}/end', [AiCallingTestCallController::class, 'end'])->whereNumber('session')->name('test-calls.end');
+
+        Route::get('history', [AiCallingHistoryController::class, 'index'])->name('history');
+        Route::get('history/{session}/transcript', [AiCallingHistoryController::class, 'transcript'])->whereNumber('session')->name('history.transcript');
+        Route::get('history/{session}/recording', [AiCallingHistoryController::class, 'recording'])->whereNumber('session')->name('history.recording');
+        Route::get('activity', AiCallingActivityController::class)->name('activity');
+
+        Route::get('numbers/free', [AiCallingNumberController::class, 'free'])->name('numbers.free');
+        Route::get('numbers/search', [AiCallingNumberController::class, 'search'])->middleware('throttle:30,1')->name('numbers.search');
+        Route::post('numbers', [AiCallingNumberController::class, 'store'])->middleware('throttle:10,1')->name('numbers.store');
+        Route::post('numbers/buy', [AiCallingNumberController::class, 'buy'])->middleware('throttle:5,1')->name('numbers.buy');
+        Route::post('numbers/verify', [AiCallingNumberController::class, 'verify'])->middleware('throttle:5,1')->name('numbers.verify');
+        Route::delete('numbers/orders/{order}', [AiCallingNumberController::class, 'cancelOrder'])->whereNumber('order')->name('numbers.orders.destroy');
+        Route::put('numbers/{number}/forwarding', [AiCallingNumberController::class, 'forward'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.forwarding');
+        Route::delete('numbers/{number}', [AiCallingNumberController::class, 'destroy'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.destroy');
+    });
+
     Route::get('pipeline', [PipelineController::class, 'index'])->name('pipeline.index');
     Route::get('prospects/{prospect}', [ProspectController::class, 'show'])->name('prospects.show');
     Route::put('prospects/{prospect}', [ProspectController::class, 'update'])->name('prospects.update');
@@ -281,6 +330,8 @@ Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('
 Route::post('invitations/{token}/accept', [InvitationController::class, 'accept'])
     ->middleware(['auth', 'throttle:20,1'])
     ->name('invitations.accept');
+
+Route::post('webhooks/retell', RetellWebhookController::class)->middleware('throttle:600,1')->name('webhooks.retell');
 
 Route::post('webhooks/skybox', SkyboxWebhookController::class)
     ->middleware('throttle:120,1')

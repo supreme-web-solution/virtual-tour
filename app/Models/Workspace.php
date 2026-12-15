@@ -55,6 +55,7 @@ class Workspace extends Model
             'onboarded_at' => 'datetime',
             'branding' => 'array',
             'channel_enabled' => 'boolean',
+            'ai_calling_disabled' => 'boolean',
         ];
     }
 

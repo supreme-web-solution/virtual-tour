@@ -16,6 +16,7 @@ import {
     LibraryBig,
     LayoutGrid,
     Orbit,
+    PhoneCall,
     Package,
     FileSignature,
     FolderKanban,
@@ -48,6 +49,8 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import admin from '@/routes/admin';
+import adminAiCalling from '@/routes/admin/ai-calling';
+import aiCalling from '@/routes/ai-calling';
 import apiTokens from '@/routes/api-tokens';
 import analytics from '@/routes/analytics';
 import billing from '@/routes/billing';
@@ -89,11 +92,14 @@ const createNavItems = computed<NavItem[]>(() => [
 
 // Winning work, in the order it happens. The pipeline board sits inside
 // Prospects.
-const findNavItems: NavItem[] = [
+const findNavItems = computed<NavItem[]>(() => [
     { title: 'Find businesses', href: discover.index(), icon: Radar },
     { title: 'Prospects', href: prospects.index(), icon: Target },
+    ...(page.props.workspace?.ai_calling
+        ? [{ title: 'AI calling', href: aiCalling.index(), icon: PhoneCall }]
+        : []),
     { title: 'Proposals', href: proposals.index(), icon: FileSignature },
-];
+]);
 
 // Looking after the work once it is won.
 const clientNavItems: NavItem[] = [
@@ -159,6 +165,7 @@ const adminNavItems: NavItem[] = [
         href: admin.settings.index(),
         icon: SlidersHorizontal,
     },
+    { title: 'AI calling', href: adminAiCalling.settings(), icon: PhoneCall },
     { title: 'Plans', href: admin.plans.index(), icon: Package },
     { title: 'Agencies', href: admin.agencies(), icon: Briefcase },
     { title: 'Workspaces', href: admin.workspaces.index(), icon: Building2 },

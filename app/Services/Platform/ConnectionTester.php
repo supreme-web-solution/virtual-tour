@@ -39,6 +39,10 @@ class ConnectionTester
                     ->get(rtrim((string) config('ai.providers.fal.queue_url'), '/').'/fal-ai/esrgan/requests/00000000-0000-0000-0000-000000000000/status'), notFoundIsFine: true),
                 'mindcase' => $this->check($this->http()->withToken((string) config('services.mindcase.key'))
                     ->get(rtrim((string) config('services.mindcase.base_url'), '/').'/jobs/00000000-0000-0000-0000-000000000000/results'), notFoundIsFine: true),
+                'retell' => $this->check($this->http()->withToken((string) config('ai_calling.retell.api_key'))
+                    ->get(rtrim((string) config('ai_calling.retell.base_url'), '/').'/list-voices')),
+                'zernio' => $this->check($this->http()->withToken((string) config('ai_calling.zernio.api_key'))
+                    ->get(rtrim((string) config('ai_calling.zernio.base_url'), '/').'/v1/profiles')),
                 'cloudinary' => $this->check($this->http()->withBasicAuth((string) config('services.cloudinary.api_key'), (string) config('services.cloudinary.api_secret'))
                     ->get('https://api.cloudinary.com/v1_1/'.rawurlencode((string) config('services.cloudinary.cloud_name')).'/ping')),
                 'cloudflare' => $this->check($this->http()->withToken((string) config('services.cloudflare.api_token'))

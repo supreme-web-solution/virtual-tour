@@ -6,6 +6,7 @@ use App\Enums\Entitlement;
 use App\Models\Workspace;
 use App\Services\Billing\EntitlementService;
 use App\Services\Credits\CreditService;
+use App\Services\Voice\AiCallingAccess;
 use App\Support\ProviderConfiguration;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -86,6 +87,7 @@ class HandleInertiaRequests extends Middleware
             'role' => $role->value,
             'mode' => $workspace->mode->value,
             'credits' => app(CreditService::class)->available($workspace->id),
+            'ai_calling' => app(AiCallingAccess::class)->allows($user, $workspace),
             'can' => [
                 'edit' => $role->canEdit(),
                 'manage' => $role->canManage(),

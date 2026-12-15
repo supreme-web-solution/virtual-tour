@@ -62,6 +62,11 @@ Artisan::command('generations:recover', function () {
 
 Schedule::command('generations:recover')->everyFiveMinutes()->withoutOverlapping();
 
+Schedule::command('voice:dispatch-due')->everyMinute()->withoutOverlapping(5)->runInBackground()->description('Queue AI calls that are due');
+Schedule::command('voice:sync-calls')->everyMinute()->withoutOverlapping(5)->runInBackground()->description('Fetch AI call results');
+Schedule::command('voice:sync-number-orders')->everyFiveMinutes()->withoutOverlapping(5)->runInBackground()->description('Connect approved calling numbers');
+Schedule::command('voice:charge-number-fees')->dailyAt('03:30')->withoutOverlapping()->description('Charge monthly calling number fees');
+
 Artisan::command('analytics:prune', function (TourAnalyticsService $analytics) {
     $days = (int) config('analytics.retention_days', 395);
     $this->info('Deleted '.$analytics->prune($days)." visit(s) older than {$days} days.");

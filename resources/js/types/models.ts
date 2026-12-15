@@ -106,6 +106,7 @@ export type CurrentWorkspace = {
     role: 'owner' | 'admin' | 'editor' | 'viewer';
     mode: 'agency' | 'creator';
     credits: number;
+    ai_calling: boolean;
     can: { edit: boolean; manage: boolean };
     plan: {
         name: string | null;

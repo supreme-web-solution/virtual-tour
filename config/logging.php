@@ -52,6 +52,14 @@ return [
 
     'channels' => [
 
+        'ai_calling' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/ai-calling.log'),
+            'level' => env('AI_CALLING_LOG_LEVEL', 'info'),
+            'max_files' => 30,
+            'replace_placeholders' => true,
+        ],
+
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),

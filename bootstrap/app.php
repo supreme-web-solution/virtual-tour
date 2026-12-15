@@ -3,6 +3,7 @@
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\PlanLimitReachedException;
 use App\Http\Middleware\EnsureAccountNotSuspended;
+use App\Http\Middleware\EnsureAiCallingAvailable;
 use App\Http\Middleware\EnsureApiWorkspace;
 use App\Http\Middleware\EnsureCurrentWorkspace;
 use App\Http\Middleware\EnsureWorkspaceOnboarded;
@@ -44,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: HandleCustomDomain::class);
 
         $middleware->alias([
+            'ai-calling' => EnsureAiCallingAvailable::class,
             'workspace' => EnsureCurrentWorkspace::class,
             'onboarded' => EnsureWorkspaceOnboarded::class,
             'api.workspace' => EnsureApiWorkspace::class,

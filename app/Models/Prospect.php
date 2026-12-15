@@ -6,6 +6,7 @@ use App\Enums\ProspectSource;
 use App\Enums\ProspectStage;
 use App\Enums\TourPresence;
 use App\Models\Concerns\HasPublicUlid;
+use App\Support\PhoneNumber;
 use Carbon\CarbonInterface;
 use Database\Factories\ProspectFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $email_lookup_status
  * @property bool $email_lookup_empty
  * @property string|null $phone
+ * @property string|null $phone_e164
  * @property string|null $website
  * @property string|null $address
  * @property string|null $city
@@ -57,6 +59,15 @@ class Prospect extends Model
         'name', 'category', 'contact_name', 'email', 'phone', 'website', 'address', 'city', 'country',
         'maps_url', 'rating', 'reviews_count', 'tour_status', 'stage', 'deal_value_cents', 'notes',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Prospect $prospect): void {
+            if ($prospect->isDirty('phone') || ! $prospect->exists) {
+                $prospect->phone_e164 = PhoneNumber::e164($prospect->phone);
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.

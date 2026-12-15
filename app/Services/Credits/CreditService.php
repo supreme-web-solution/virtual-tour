@@ -60,6 +60,35 @@ class CreditService
     }
 
     /**
+     * Take credits for something that is billed after the fact, such as the
+     * length of a phone call. The balance never goes below zero.
+     */
+    public function spend(int $workspaceId, int $amount, string $description, ?Model $reference = null, ?User $user = null): CreditTransaction
+    {
+        return DB::transaction(function () use ($workspaceId, $amount, $description, $reference, $user): CreditTransaction {
+            $wallet = $this->lockedWallet($workspaceId);
+
+            if ($reference !== null) {
+                $existing = CreditTransaction::where('reference_type', $reference->getMorphClass())
+                    ->where('reference_id', $reference->getKey())
+                    ->where('transaction_type', 'charge')
+                    ->first();
+
+                if ($existing !== null) {
+                    return $existing;
+                }
+            }
+
+            $before = $wallet->balance;
+            $charged = $wallet->hasUnlimitedCredits() ? 0 : min($amount, $before);
+            $wallet->balance = $before - $charged;
+            $wallet->save();
+
+            return $this->record($wallet, 'charge', -$charged, $before, $reference, $description, $user);
+        });
+    }
+
+    /**
      * Hold credits for several generations at once: either all are reserved
      * or none are (for example, every panorama in a scene plan).
      *
