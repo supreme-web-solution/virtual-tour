@@ -140,7 +140,7 @@ const credits = computed(() => {
                       photoIds.value.length * prices.photo_scene
                 : 0;
         case 'link':
-            return options.value?.features.photo_conversion
+            return options.value?.features.panoramas
                 ? (options.value.features.ai ? prices.analysis : 0) +
                       imageUrls.value.length * prices.photo_scene
                 : 0;
@@ -641,8 +641,8 @@ const placeholders = computed(() =>
                         <span class="font-medium text-foreground"
                             >Photos are used as they are.</span
                         >
-                        Turning them into 360° scenes with AI is not switched on
-                        for this platform yet.
+                        AI 360° conversion is switched off, or the Skybox key
+                        has not been added yet.
                     </p>
                     <label
                         v-else

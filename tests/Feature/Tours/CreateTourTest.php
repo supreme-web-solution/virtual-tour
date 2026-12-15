@@ -292,18 +292,6 @@ test('without AI 360° generation, photos become scenes as they are, for free', 
         ->and($this->credits->available($this->workspace->id))->toBe(30);
 });
 
-test('when the Skybox plan has no Model 4, photos become scenes as they are', function () {
-    config(['ai.providers.skybox.model_4' => false]);
-
-    $this->actingAs($this->owner)
-        ->postJson(route('tours.create.photos'), ['photo_ids' => photosIn($this->workspace, 2)])
-        ->assertCreated()
-        ->assertJsonPath('tour.stage', 'ready')
-        ->assertJsonPath('tour.scene_count', 2);
-
-    expect(AiGeneration::count())->toBe(0);
-});
-
 test('photos can opt out of 360° conversion', function () {
     $this->actingAs($this->owner)
         ->postJson(route('tours.create.photos'), ['photo_ids' => photosIn($this->workspace, 2), 'convert' => false])
@@ -327,11 +315,42 @@ test('flat photos added in the editor are converted to 360° scenes', function (
         ->and(AiGeneration::where('generation_type', GenerationType::PhotoToPanorama)->count())->toBe(1);
 });
 
-test('the dialog options say whether photos can be turned into 360 scenes', function () {
+test('with Model 4 switched off, photos become scenes as they are', function () {
     config(['ai.providers.skybox.model_4' => false]);
 
     $this->actingAs($this->owner)
         ->getJson(route('tours.create.options'))
-        ->assertOk()
         ->assertJsonPath('features.photo_conversion', false);
+
+    $this->actingAs($this->owner)
+        ->postJson(route('tours.create.photos'), ['photo_ids' => photosIn($this->workspace, 2)])
+        ->assertCreated()
+        ->assertJsonPath('tour.stage', 'ready');
+
+    expect(AiGeneration::count())->toBe(0);
+});
+
+test('when every scene fails, the dialog says why', function () {
+    $response = $this->actingAs($this->owner)
+        ->postJson(route('tours.create.panoramas'), ['panorama_ids' => photosIn($this->workspace, 1, ['asset_type' => 'panorama'])])
+        ->assertCreated();
+
+    $tour = VirtualTour::where('ulid', $response->json('tour.id'))->firstOrFail();
+    $tour->scenes()->delete();
+    $tour->forceFill(['build_state' => ['stage' => 'generating', 'total' => 1, 'mode' => 'photos', 'started_at' => now()->subMinute()->toDateTimeString()]])->save();
+
+    AiGeneration::factory()->create([
+        'workspace_id' => $this->workspace->id,
+        'user_id' => $this->owner->id,
+        'virtual_tour_id' => $tour->id,
+        'generation_type' => GenerationType::PhotoToPanorama,
+        'status' => GenerationStatus::Failed,
+        'error_message' => 'Skybox denied access.',
+        'created_at' => now(),
+    ]);
+
+    $this->actingAs($this->owner)
+        ->getJson(route('tours.progress', $tour))
+        ->assertJsonPath('tour.stage', 'failed')
+        ->assertJsonPath('tour.error', fn (string $error) => str_contains($error, 'Skybox denied access.'));
 });

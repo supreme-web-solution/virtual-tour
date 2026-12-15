@@ -70,7 +70,7 @@ class PlatformSettings
                 'testable' => true,
                 'fields' => [
                     'skybox_key' => $secret('services.skybox.api_key', 'API key'),
-                    'skybox_model_4' => ['config' => 'ai.providers.skybox.model_4', 'label' => 'My Skybox plan includes Model 4', 'type' => 'toggle', 'help' => 'Turns on photo-to-360. Needs a Skybox Standard or Business plan.'],
+                    'skybox_model_4' => ['config' => 'ai.providers.skybox.model_4', 'label' => 'Photo-to-360 (Skybox Model 4)', 'type' => 'toggle', 'help' => 'On by default. Turn off only if your Skybox plan does not include Model 4. Photos are then used as they are.'],
                     'skybox_webhook' => $secret('services.skybox.webhook_secret', 'Webhook secret (optional)'),
                 ],
             ],

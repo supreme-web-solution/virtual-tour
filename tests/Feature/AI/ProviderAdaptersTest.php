@@ -150,7 +150,7 @@ test('Skybox styles come from the families tree, photorealistic Model 4 first', 
     expect(array_column($provider->styles(), 'id'))->toBe([157, 156, 44])
         ->and(array_column($provider->styles(true), 'id'))->toBe([157, 156]);
 
-    // Without a plan that includes Model 4, none of it is offered.
+    // With Model 4 switched off, only the older styles are offered.
     config(['ai.providers.skybox.model_4' => false]);
     expect(array_column($provider->styles(), 'id'))->toBe([44])
         ->and($provider->styles(true))->toBe([]);

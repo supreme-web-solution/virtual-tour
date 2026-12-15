@@ -318,9 +318,13 @@ class TourBuilder
             AiGeneration::whereIn('id', $generations->pluck('parent_id')->filter()->unique())->get()
                 ->each(fn (AiGeneration $parent) => $this->panoramas->linkSiblingScenes($parent));
 
+            $reason = $generations->first(fn (AiGeneration $generation): bool => filled($generation->error_message))?->error_message;
+
             $state = $this->setState($tour, [
                 'stage' => $stage,
-                'error' => $stage === 'failed' ? __('None of the scenes could be generated.') : null,
+                'error' => $stage === 'failed'
+                    ? __('None of the scenes could be generated.').($reason ? ' '.$reason : '')
+                    : null,
             ]);
         }
 
@@ -623,9 +627,9 @@ class TourBuilder
     }
 
     /**
-     * Photo-to-360 needs the Skybox key and a plan that includes Model 4.
+     * Photo-to-360 needs the Skybox key and the Model 4 switch (a Skybox plan that includes Model 4).
      */
-    public function canConvertPhotos(): bool
+    protected function canConvertPhotos(): bool
     {
         return $this->panoramaProvider->isConfigured() && (bool) config('ai.providers.skybox.model_4');
     }

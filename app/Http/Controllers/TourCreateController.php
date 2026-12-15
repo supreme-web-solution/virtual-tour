@@ -54,7 +54,7 @@ class TourCreateController extends Controller
             'features' => [
                 'ai' => $ai->isConfigured(),
                 'panoramas' => $panoramas->isConfigured(),
-                'photo_conversion' => $this->builder->canConvertPhotos(),
+                'photo_conversion' => $panoramas->isConfigured() && (bool) config('ai.providers.skybox.model_4'),
             ],
             'prices' => $this->builder->prices(),
             'available' => $credits->available($workspaceId),
