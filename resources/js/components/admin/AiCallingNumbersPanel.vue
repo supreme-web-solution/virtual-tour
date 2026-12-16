@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import AppSelect from '@/components/ai-calling/AppSelect.vue';
-import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { dashboard as adminDashboard } from '@/routes/admin';
-import { settings } from '@/routes/admin/ai-calling';
 import { aiCallingCountries } from '@/lib/aiCallingCountries';
 
 interface SharedNumber {
@@ -26,7 +23,7 @@ interface FreeNumber {
 }
 
 const props = defineProps<{
-    sharedMode: boolean;
+    sharedMode?: boolean;
     ready: boolean;
     problem: string | null;
     numbers: SharedNumber[];
@@ -34,30 +31,14 @@ const props = defineProps<{
     activeCount: number;
 }>();
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Admin', href: adminDashboard() },
-            { title: 'AI Calling', href: settings() },
-            { title: 'Calling numbers', href: '/admin/ai-calling/numbers' },
-        ],
-    },
-});
-
 const base = '/admin/ai-calling/numbers';
 
-const toggling = ref(false);
-function toggleShared() {
-    toggling.value = true;
-    router.put(
-        `${base}/shared`,
-        { on: !props.sharedMode },
-        {
-            preserveScroll: true,
-            onFinish: () => (toggling.value = false),
-        },
-    );
-}
+// Keep the numbers list and the settings behind it fresh after every change.
+const refresh = {
+    preserveScroll: true,
+    preserveState: true,
+    only: ['numbersPanel', 'settings', 'sharedActive'],
+};
 
 const limits = ref<Record<number, string>>(
     Object.fromEntries(
@@ -68,7 +49,7 @@ function saveLimit(number: SharedNumber) {
     router.patch(
         `${base}/${number.id}/daily-limit`,
         { daily_call_limit: limits.value[number.id] || null },
-        { preserveScroll: true },
+        refresh,
     );
 }
 
@@ -80,7 +61,7 @@ function retry(number: SharedNumber) {
         `${base}/${number.id}/retry`,
         {},
         {
-            preserveScroll: true,
+            ...refresh,
             onFinish: () => (retrying.value = null),
         },
     );
@@ -94,7 +75,7 @@ function remove(number: SharedNumber) {
     ) {
         return;
     }
-    router.delete(`${base}/${number.id}`, { preserveScroll: true });
+    router.delete(`${base}/${number.id}`, refresh);
 }
 
 const connectLabel = ref('');
@@ -105,7 +86,7 @@ function connect(number: FreeNumber) {
         `${base}/connect`,
         { e164: number.e164, label: connectLabel.value || null },
         {
-            preserveScroll: true,
+            ...refresh,
             onFinish: () => (connecting.value = null),
         },
     );
@@ -150,13 +131,12 @@ function buy(e164: string) {
             label: null,
         },
         {
-            preserveScroll: true,
+            ...refresh,
             onFinish: () => (buying.value = null),
         },
     );
 }
 
-const canTurnOn = computed(() => props.activeCount > 0);
 const statusLabel = (status: string) =>
     status === 'active'
         ? 'Ready'
@@ -166,14 +146,7 @@ const statusLabel = (status: string) =>
 </script>
 
 <template>
-    <Head title="Calling numbers" />
-
-    <div class="space-y-6 p-4 md:p-6">
-        <Heading
-            title="Calling numbers"
-            description="Numbers you set up here are the ones every workspace calls from while shared numbers are on."
-        />
-
+    <div class="space-y-5">
         <div
             v-if="problem"
             class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
@@ -187,44 +160,6 @@ const statusLabel = (status: string) =>
             The carrier and calling provider keys are not set up yet, so numbers
             cannot be bought or added.
         </div>
-
-        <section class="rounded-2xl border bg-card p-5">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h2 class="font-semibold">Shared numbers</h2>
-                    <p class="text-sm text-muted-foreground">
-                        {{
-                            sharedMode
-                                ? 'On. Every workspace calls from these numbers, and customers cannot buy their own.'
-                                : 'Off. Workspaces use the numbers they set up themselves.'
-                        }}
-                    </p>
-                </div>
-                <Button
-                    type="button"
-                    :variant="sharedMode ? 'outline' : 'default'"
-                    :disabled="toggling || (!sharedMode && !canTurnOn)"
-                    data-test="toggle-shared"
-                    @click="toggleShared"
-                >
-                    {{
-                        sharedMode
-                            ? 'Turn shared numbers off'
-                            : 'Turn shared numbers on'
-                    }}
-                </Button>
-            </div>
-            <p
-                v-if="!sharedMode && !canTurnOn"
-                class="mt-3 text-xs text-muted-foreground"
-            >
-                {{
-                    numbers.length
-                        ? 'None of your numbers is ready yet. Fix or remove the one below first.'
-                        : 'Add at least one number below first.'
-                }}
-            </p>
-        </section>
 
         <section class="rounded-2xl border bg-card p-5">
             <h2 class="font-semibold">Your numbers</h2>

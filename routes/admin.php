@@ -53,7 +53,6 @@ Route::middleware(['auth', 'verified', 'can:admin'])->prefix('admin')->name('adm
     Route::get('ai-calling', [AdminAiCallingSettingsController::class, 'index'])->name('ai-calling.settings');
     Route::put('ai-calling', [AdminAiCallingSettingsController::class, 'update'])->name('ai-calling.settings.update');
     Route::put('ai-calling/workspaces/{workspace}', [AdminAiCallingSettingsController::class, 'updateWorkspace'])->name('ai-calling.workspaces.update');
-    Route::get('ai-calling/numbers', [AdminAiCallingNumbersController::class, 'index'])->name('ai-calling.numbers');
     Route::put('ai-calling/numbers/shared', [AdminAiCallingNumbersController::class, 'toggle'])->name('ai-calling.numbers.shared');
     Route::get('ai-calling/numbers/search', [AdminAiCallingNumbersController::class, 'search'])->name('ai-calling.numbers.search');
     Route::post('ai-calling/numbers/connect', [AdminAiCallingNumbersController::class, 'connect'])->name('ai-calling.numbers.connect');

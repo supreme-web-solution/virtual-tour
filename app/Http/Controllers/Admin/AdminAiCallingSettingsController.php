@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\VoiceAuditLog;
+use App\Models\VoicePhoneNumber;
 use App\Models\VoiceSetting;
 use App\Models\Workspace;
 use App\Services\Voice\AiCallingSettings;
@@ -50,6 +51,8 @@ class AdminAiCallingSettingsController extends Controller
             });
 
         return Inertia::render('admin/AiCallingSettings', [
+            'numbersPanel' => Inertia::optional(fn (): array => app()->call([app(AdminAiCallingNumbersController::class), 'panel'])),
+            'sharedActive' => VoicePhoneNumber::query()->shared()->where('status', 'active')->count(),
             'settings' => $settings->describe(),
             'workspaces' => $workspaces,
             'q' => $search,

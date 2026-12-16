@@ -9,11 +9,19 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
+import AiCallingNumbersPanel from '@/components/admin/AiCallingNumbersPanel.vue';
 import InfoHint from '@/components/InfoHint.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PaginationLinks from '@/components/PaginationLinks.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { timeAgo } from '@/lib/format';
 import admin from '@/routes/admin';
@@ -59,6 +67,23 @@ const props = defineProps<{
     matching_total: number;
     failures: Paginated<Failure>;
     status: { voice: boolean; numbers: boolean; public_address: boolean };
+    sharedActive: number;
+    numbersPanel?: {
+        sharedMode: boolean;
+        ready: boolean;
+        problem: string | null;
+        numbers: {
+            id: number;
+            e164: string;
+            label: string | null;
+            status: string;
+            daily_call_limit: number | null;
+            calls_today: number;
+            last_error: string | null;
+        }[];
+        free: { e164: string; country: string }[];
+        activeCount: number;
+    };
 }>();
 
 defineOptions({
@@ -128,9 +153,48 @@ const groups = [
     },
 ];
 
-const editable = computed(() =>
-    props.settings.filter((s) => s.key !== 'enabled'),
+const sharedMode = computed(
+    () => !!props.settings.find((s) => s.key === 'shared_numbers')?.value,
 );
+
+// With shared numbers on, customers never buy or hold numbers, so those
+// settings would only confuse: they are hidden until shared numbers go off.
+const ownNumberKeys = [
+    'allow_number_purchase',
+    'max_numbers',
+    'number_monthly_fee_credits',
+];
+
+const editable = computed(() =>
+    props.settings.filter(
+        (s) =>
+            s.key !== 'enabled' &&
+            s.key !== 'shared_numbers' &&
+            !(sharedMode.value && ownNumberKeys.includes(s.key)),
+    ),
+);
+
+const numbersOpen = ref(false);
+
+function openNumbers(): void {
+    numbersOpen.value = true;
+    router.reload({ only: ['numbersPanel'] });
+}
+
+function setSharedMode(on: boolean): void {
+    if (on && props.sharedActive === 0) {
+        // Sharing needs a ready number first, so take them to where they add one.
+        openNumbers();
+
+        return;
+    }
+
+    router.put(
+        aiCalling.numbers.shared.url(),
+        { on },
+        { preserveScroll: true, only: ['settings', 'sharedActive'] },
+    );
+}
 
 const form = reactive<Record<string, string | boolean>>({});
 
@@ -151,9 +215,13 @@ const saving = ref(false);
 
 function save(): void {
     saving.value = true;
+
+    // Shared numbers saves on its own, because it needs a ready number first.
+    const { shared_numbers: _shared, ...rest } = form;
+
     router.put(
         aiCalling.settings.update.url(),
-        { ...form },
+        { ...rest },
         {
             preserveScroll: true,
             onFinish: () => (saving.value = false),
@@ -233,8 +301,8 @@ const fieldClass =
             description="Switch calling on, set what it costs and decide which workspaces can use it."
         >
             <template #actions>
-                <Button variant="outline" as-child>
-                    <Link :href="aiCalling.numbers()">Calling numbers</Link>
+                <Button variant="outline" @click="openNumbers">
+                    <PhoneCall /> Calling numbers
                 </Button>
             </template>
         </PageHeader>
@@ -288,6 +356,43 @@ const fieldClass =
                         {{ group.blurb }}
                     </p>
                 </div>
+                <template v-if="group.key === 'numbers'">
+                    <div
+                        class="rounded-lg border bg-muted/30 p-3 text-sm"
+                        data-test="shared-numbers-card"
+                    >
+                        <div class="flex items-start justify-between gap-4">
+                            <div>
+                                <p class="font-medium">
+                                    Who supplies the numbers
+                                </p>
+                                <p class="text-muted-foreground">
+                                    {{
+                                        sharedMode
+                                            ? 'You do. Every workspace calls from the numbers you set up, and customers cannot buy their own.'
+                                            : 'Each workspace gets its own numbers. Turn this on to run one set of numbers for everyone instead.'
+                                    }}
+                                </p>
+                            </div>
+                            <Switch
+                                :model-value="sharedMode"
+                                aria-label="Everyone uses the shared numbers"
+                                @update:model-value="
+                                    setSharedMode(Boolean($event))
+                                "
+                            />
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            class="mt-3"
+                            @click="openNumbers"
+                        >
+                            Manage shared numbers ({{ sharedActive }} ready)
+                        </Button>
+                    </div>
+                </template>
                 <div
                     v-for="s in editable.filter((x) => x.group === group.key)"
                     :key="s.key"
@@ -480,5 +585,27 @@ const fieldClass =
             </p>
             <PaginationLinks :paginator="failures" />
         </section>
+
+        <Dialog v-model:open="numbersOpen">
+            <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Shared calling numbers</DialogTitle>
+                    <DialogDescription>
+                        Numbers you set up here are the ones every workspace
+                        calls from while shared numbers are on.
+                    </DialogDescription>
+                </DialogHeader>
+                <AiCallingNumbersPanel
+                    v-if="numbersPanel"
+                    v-bind="numbersPanel"
+                />
+                <div
+                    v-else
+                    class="flex items-center justify-center py-12 text-muted-foreground"
+                >
+                    <Loader2 class="size-5 animate-spin" />
+                </div>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

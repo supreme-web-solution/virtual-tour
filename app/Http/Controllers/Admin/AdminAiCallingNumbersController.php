@@ -17,7 +17,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
-use Inertia\Response;
 use Throwable;
 
 /**
@@ -26,7 +25,12 @@ use Throwable;
  */
 class AdminAiCallingNumbersController extends Controller
 {
-    public function index(VoiceNumberService $numbers, ZernioVoiceClient $zernio, VoiceProviderInterface $provider): Response
+    /**
+     * What the numbers window on the AI calling settings page shows.
+     *
+     * @return array<string, mixed>
+     */
+    public function panel(VoiceNumberService $numbers, ZernioVoiceClient $zernio, VoiceProviderInterface $provider): array
     {
         $ready = $zernio->configured() && $provider->configured();
         $free = [];
@@ -47,7 +51,7 @@ class AdminAiCallingNumbersController extends Controller
             ->where('created_at', '>=', now(config('app.timezone'))->startOfDay())
             ->selectRaw('from_number, count(*) as total')->groupBy('from_number')->pluck('total', 'from_number');
 
-        return Inertia::render('admin/AiCallingNumbers', [
+        return [
             'sharedMode' => (bool) config('ai_calling.numbers.shared_mode'),
             'ready' => $ready,
             'problem' => $problem,
@@ -62,7 +66,7 @@ class AdminAiCallingNumbersController extends Controller
             ])->values(),
             'free' => $free,
             'activeCount' => $shared->where('status', 'active')->count(),
-        ]);
+        ];
     }
 
     /** Turn shared numbers on or off for every workspace. */

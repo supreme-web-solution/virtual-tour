@@ -291,3 +291,17 @@ test('opening campaigns from a prospect page pre-selects that prospect', functio
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('preselected', 1)->where('preselected.0.id', $mine->id));
 });
+
+test('the numbers window loads on demand and cannot share numbers until one is ready', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    $this->actingAs($admin)->get('/admin/ai-calling')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->missing('numbersPanel')->where('sharedActive', 0));
+
+    $this->actingAs($admin)->get('/admin/ai-calling', ['X-Inertia-Partial-Component' => 'admin/AiCallingSettings', 'X-Inertia-Partial-Data' => 'numbersPanel'])
+        ->assertOk();
+
+    $this->actingAs($admin)->put('/admin/ai-calling/numbers/shared', ['on' => true]);
+    expect(config('ai_calling.numbers.shared_mode'))->toBeFalsy();
+});
