@@ -38,6 +38,8 @@ class OverviewController extends AiCallingController
             ],
             'setup' => [
                 'ready' => $provider->configured() && $zernio->configured(),
+                // The platform supplies the numbers: the workspace has nothing to set up.
+                'numbers_provided' => (bool) config('ai_calling.numbers.shared_mode'),
                 'campaigns' => VoiceCampaign::query()->where('workspace_id', $currentWorkspace->id)->count(),
                 'numbers' => VoicePhoneNumber::query()->availableTo($currentWorkspace->id)->where('status', 'active')->count(),
                 'agents' => $this->agentQuery($currentWorkspace)->where('status', 'published')->count(),

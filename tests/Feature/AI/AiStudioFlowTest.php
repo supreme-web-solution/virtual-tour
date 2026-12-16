@@ -372,3 +372,26 @@ test('the AI Studio page shows credits and recent generations', function () {
             ->where('credits.available', 19)
             ->has('generations.data', 1));
 });
+
+test('a busy provider puts the job back in the queue instead of failing it', function () {
+    Queue::fake();
+    $plan = completedPlan($this->owner);
+    $this->actingAs($this->owner)->post(route('ai-studio.plans.generate', $plan), generatePayload());
+    $generation = $plan->children()->first();
+    $this->panoramaProvider->submitError = new ProviderException('Busy', retryable: true, status: 429);
+
+    $job = (new SubmitPanoramaGeneration($generation))->withFakeQueueInteractions();
+    $job->handle(app(PanoramaService::class));
+
+    $job->assertReleased();
+    expect($generation->fresh()->status->isFinal())->toBeFalse();
+});
+
+test('other temporary provider errors are still retried with backoff', function () {
+    Queue::fake();
+    $plan = completedPlan($this->owner);
+    $this->actingAs($this->owner)->post(route('ai-studio.plans.generate', $plan), generatePayload());
+    $this->panoramaProvider->submitError = new ProviderException('Server error', retryable: true, status: 500);
+
+    (new SubmitPanoramaGeneration($plan->children()->first()))->withFakeQueueInteractions()->handle(app(PanoramaService::class));
+})->throws(ProviderException::class, 'Server error');

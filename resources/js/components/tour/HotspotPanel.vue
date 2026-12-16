@@ -200,7 +200,7 @@ defineExpose({ showErrors });
                 <div v-if="isNavigation" class="grid gap-2">
                     <Label>Leads to</Label>
                     <div
-                        class="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1"
+                        class="grid max-h-64 auto-rows-max grid-cols-2 gap-2 overflow-y-auto p-0.5 pr-1"
                         role="radiogroup"
                         aria-label="Destination scene"
                     >
@@ -226,6 +226,12 @@ defineExpose({ showErrors });
                                 loading="lazy"
                             />
                             <div v-else class="aspect-[4/3] w-full" />
+                            <!-- Full name, shown briefly on hover or keyboard focus. -->
+                            <span
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1.5 left-1.5 max-w-[calc(100%-2.25rem)] rounded-md bg-black/75 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-sm group-hover:animate-[name-peek_3s_ease_forwards] group-focus-visible:animate-[name-peek_3s_ease_forwards]"
+                                >{{ scene.title }}</span
+                            >
                             <span
                                 class="block truncate bg-background/90 px-2 py-1 text-xs"
                                 >{{ scene.title }}</span

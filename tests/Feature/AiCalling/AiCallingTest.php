@@ -305,3 +305,15 @@ test('the numbers window loads on demand and cannot share numbers until one is r
     $this->actingAs($admin)->put('/admin/ai-calling/numbers/shared', ['on' => true]);
     expect(config('ai_calling.numbers.shared_mode'))->toBeFalsy();
 });
+
+test('when the platform supplies numbers the workspace just sees them', function () {
+    config(['ai_calling.numbers.shared_mode' => true]);
+    VoicePhoneNumber::factory()->create(['workspace_id' => null, 'shared' => true, 'status' => 'active', 'e164' => '+15550002222']);
+
+    $this->actingAs($this->owner)->get('/ai-calling')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('setup.numbers_provided', true)
+            ->where('setup.numbers', 1)
+            ->where('numbers.0.e164', '+15550002222'));
+});

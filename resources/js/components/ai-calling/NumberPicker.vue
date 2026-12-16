@@ -58,7 +58,6 @@ const loading = ref(!props.disabled);
 const free = ref<Found[]>([]);
 const canBuy = ref(false);
 /** Shared numbers are on: Tourverse provides the numbers, so nothing is bought or added here. */
-const shared = ref(false);
 const fee = ref(0);
 const message = ref('');
 const busy = ref<string | null>(null);
@@ -104,7 +103,6 @@ async function load() {
     const res = await jsonRequest<{
         numbers: Found[];
         can_buy: boolean;
-        shared?: boolean;
         monthly_fee: number;
         rules: Record<string, Partial<Record<NumberType, boolean>>>;
         orders: Order[];
@@ -122,7 +120,6 @@ async function load() {
 
     free.value = res.data.numbers;
     canBuy.value = res.data.can_buy;
-    shared.value = res.data.shared ?? false;
     fee.value = res.data.monthly_fee;
     rules.value = res.data.rules ?? {};
     orders.value = res.data.orders ?? [];
@@ -336,16 +333,6 @@ const field =
                         </div>
                     </li>
                 </ul>
-            </div>
-
-            <div
-                v-if="shared"
-                class="rounded-xl border bg-muted/40 px-4 py-3 text-sm"
-                data-test="shared-numbers-notice"
-            >
-                Tourverse provides the calling numbers for everyone right now,
-                so there is nothing to buy or add. Your campaigns call from
-                them.
             </div>
 
             <div v-if="free.length">

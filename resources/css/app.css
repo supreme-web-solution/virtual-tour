@@ -419,3 +419,17 @@
         transition: none;
     }
 }
+
+/* A label that appears, stays a moment and fades away. */
+@keyframes name-peek {
+    0% {
+        opacity: 0;
+    }
+    8%,
+    80% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}

@@ -428,8 +428,7 @@ const chip = (active: boolean) => [
                     class="mt-4 max-w-md text-sm text-muted-foreground"
                     data-test="shared-numbers-note"
                 >
-                    Calls go out from the numbers Tourverse provides for
-                    everyone:
+                    Calls go out from
                     <span class="font-medium text-foreground">{{
                         numbers.map((n) => n.e164).join(', ')
                     }}</span

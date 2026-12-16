@@ -55,6 +55,7 @@ const props = defineProps<{
     setup: {
         ready: boolean;
         numbers: number;
+        numbers_provided: boolean;
         agents: number;
         campaigns: number;
         credits: boolean;
@@ -81,10 +82,14 @@ const url = useAiCallingUrl();
 const steps = computed(() => [
     {
         done: props.setup.numbers > 0,
-        label: 'Get a phone number',
-        hint: props.can_manage
-            ? 'The number your AI agent will call from.'
-            : 'Ask a workspace owner or admin to add one.',
+        label: props.setup.numbers_provided
+            ? 'Calling number'
+            : 'Get a phone number',
+        hint: props.setup.numbers_provided
+            ? 'Your calling number is being set up. Please check back soon.'
+            : props.can_manage
+              ? 'The number your AI agent will call from.'
+              : 'Ask a workspace owner or admin to add one.',
     },
     {
         done: props.setup.agents > 0,
@@ -373,7 +378,14 @@ const statCards = [
                             >
                                 {{ s.hint }}
                             </div>
-                            <div v-if="!s.done && i === 0" class="mt-3">
+                            <div
+                                v-if="
+                                    !s.done &&
+                                    i === 0 &&
+                                    !setup.numbers_provided
+                                "
+                                class="mt-3"
+                            >
                                 <NumberPicker
                                     v-if="can_manage"
                                     :disabled="!setup.ready"
@@ -412,7 +424,12 @@ const statCards = [
                 </ul>
                 <!-- Until a number is ready the picker sits in the first setup step instead. -->
                 <div
-                    v-if="setup.numbers > 0 && setup.ready && can_manage"
+                    v-if="
+                        !setup.numbers_provided &&
+                        setup.numbers > 0 &&
+                        setup.ready &&
+                        can_manage
+                    "
                     class="border-t pt-4"
                 >
                     <div class="mb-2 text-sm font-medium">
