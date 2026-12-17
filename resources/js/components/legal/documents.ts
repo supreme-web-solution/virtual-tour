@@ -19,7 +19,7 @@ export function legalDocument(
 function terms(app: string, email: string): LegalDocument {
     return {
         title: 'Terms of Service',
-        updated: 'December 15, 2026',
+        updated: 'December 17, 2026',
         intro: `These terms are the agreement between you and ${app} about your use of ${app}. By creating an account or using ${app} you agree to them.`,
         sections: [
             {
@@ -53,7 +53,8 @@ function terms(app: string, email: string): LegalDocument {
             {
                 heading: 'Plans and payment',
                 body: [
-                    'Paid plans are paid for one month at a time. A payment buys one month, and nothing renews or is charged again unless you pay again. When the month ends your workspace returns to the free plan, and limits on that plan apply.',
+                    'Paid plans are subscriptions: your card is charged every month until you cancel. If a free trial is offered, the first charge is taken when it ends unless you cancel before then. You can cancel on the billing page and keep your plan until the end of the time you have paid for.',
+                    'If a payment fails we will email you, and your plan stays on for a short grace period. If it is still unpaid after that, your workspace returns to the free plan, and limits on that plan apply.',
                     'Payments are taken by our payment providers, who handle your card details. We do not see or store them. Unless the law says otherwise, payments for a month already started are not refundable.',
                     'We may change plans and prices. A change never affects a month you have already paid for.',
                 ],
@@ -96,7 +97,7 @@ function terms(app: string, email: string): LegalDocument {
 function privacy(app: string, email: string): LegalDocument {
     return {
         title: 'Privacy Policy',
-        updated: 'December 15, 2026',
+        updated: 'December 17, 2026',
         intro: `This explains what personal information ${app} collects, why, and the choices you have.`,
         sections: [
             {
@@ -120,6 +121,8 @@ function privacy(app: string, email: string): LegalDocument {
                 body: [
                     'Companies that help us run the service, only as far as needed: hosting, file storage, email delivery, payment providers (Stripe and PayPal), AI providers that process the text and images you ask them to work on, and a business search provider when you use Find businesses.',
                     'People you choose to share with, such as the clients who open your tours, proposals, invoices and website.',
+                    'Google, if you connect a Google account to publish your 360° photos: the photos you choose and their map locations are sent to Google Maps, where anyone can see them. We keep the connection and your Google email address until you disconnect. Our use of information received from Google APIs follows the Google API Services User Data Policy, including its Limited Use requirements.',
+                    'A map lookup service (OpenStreetMap), which receives the place or address you type when you search by distance.',
                     'Authorities, where the law requires it.',
                 ],
             },

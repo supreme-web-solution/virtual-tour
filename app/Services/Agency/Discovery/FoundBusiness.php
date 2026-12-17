@@ -22,10 +22,12 @@ final readonly class FoundBusiness
         public ?int $reviewsCount = null,
         public ?string $type = null,
         public bool $closed = false,
+        public ?float $latitude = null,
+        public ?float $longitude = null,
     ) {}
 
     /**
-     * @return array{place_id: string, name: string, address: string|null, city: string|null, country: string|null, phone: string|null, email: string|null, website: string|null, maps_url: string|null, rating: float|null, reviews_count: int|null, type: string|null, closed: bool}
+     * @return array{place_id: string, name: string, address: string|null, city: string|null, country: string|null, phone: string|null, email: string|null, website: string|null, maps_url: string|null, rating: float|null, reviews_count: int|null, type: string|null, closed: bool, latitude: float|null, longitude: float|null}
      */
     public function toArray(): array
     {
@@ -43,6 +45,8 @@ final readonly class FoundBusiness
             'reviews_count' => $this->reviewsCount,
             'type' => $this->type,
             'closed' => $this->closed,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
         ];
     }
 }

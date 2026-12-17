@@ -9,6 +9,7 @@ use App\Enums\Entitlement;
 use App\Exceptions\PlanLimitReachedException;
 use App\Jobs\Media\DeleteStoredMedia;
 use App\Models\MediaAsset;
+use App\Models\PanoramaCapture;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\ActivityLogger;
@@ -152,6 +153,49 @@ class MediaLibraryService
         ]);
         $asset->workspace_id = $workspace->id;
         $asset->save();
+
+        return $asset;
+    }
+
+    /**
+     * Store a panorama stitched from photos shot in the app. It is a real
+     * photograph of the place, so it counts as the workspace's own upload.
+     *
+     * @throws ValidationException
+     */
+    public function registerCapture(PanoramaCapture $capture, string $path): MediaAsset
+    {
+        $workspace = $capture->workspace;
+        $stored = $this->storage->uploadFile($path, $workspace->storageFolder(), 'image');
+        $error = $this->validationError(AssetType::Panorama, $stored);
+
+        if ($error !== null) {
+            DeleteStoredMedia::dispatch($stored->publicId, $stored->resourceType);
+
+            throw ValidationException::withMessages(['file' => $error]);
+        }
+
+        $asset = new MediaAsset([
+            'uploaded_by' => $capture->user_id,
+            'asset_type' => AssetType::Panorama,
+            'source_type' => AssetSource::Upload,
+            'original_filename' => Str::limit($capture->name, 240, '').'.jpg',
+            'mime_type' => $stored->mimeType(),
+            'format' => $stored->format,
+            'file_size' => $stored->bytes,
+            'width' => $stored->width,
+            'height' => $stored->height,
+            'cloudinary_public_id' => $stored->publicId,
+            'cloudinary_resource_type' => $stored->resourceType,
+            'secure_url' => $stored->secureUrl,
+            'thumbnail_url' => $this->storage->thumbnailUrl($stored),
+            'provider' => 'cloudinary',
+            'metadata' => ['panorama' => $this->panoramas->inspect($stored->width, $stored->height), 'capture' => ['camera' => 'phone']],
+        ]);
+        $asset->workspace_id = $workspace->id;
+        $asset->save();
+
+        $this->activity->log($workspace->id, $capture->user, 'media.uploaded', "Shot 360° photo {$capture->name}", $asset);
 
         return $asset;
     }

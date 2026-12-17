@@ -66,6 +66,8 @@ const blank = (): SearchCriteria => ({
     min_rating: null,
     min_reviews: null,
     website: 'any',
+    radius_miles: null,
+    near: '',
 });
 const searching = ref(false);
 const initial = ref<SearchCriteria>(blank());
@@ -444,6 +446,15 @@ const statusLabel: Record<SearchStatus, string> = {
                     <div class="min-w-0">
                         <h2 class="truncate font-medium first-letter:uppercase">
                             {{ selected.what }} in {{ selected.where }}
+                            <span
+                                v-if="selected.criteria.radius_miles"
+                                class="font-normal text-muted-foreground"
+                                >· within
+                                {{ selected.criteria.radius_miles }} mi of
+                                {{
+                                    selected.criteria.near || 'the center'
+                                }}</span
+                            >
                         </h2>
                         <p
                             v-if="selected.status === 'completed'"
@@ -645,6 +656,12 @@ const statusLabel: Record<SearchStatus, string> = {
                                             >·</template
                                         >
                                         {{ result.city }}
+                                        <template
+                                            v-if="result.distance_miles != null"
+                                            >·
+                                            {{ result.distance_miles }}
+                                            mi</template
+                                        >
                                         <a
                                             v-if="result.maps_url"
                                             :href="result.maps_url"

@@ -45,6 +45,9 @@ class ProspectDiscovery
 
     public const RATINGS = [3.0, 3.5, 4.0, 4.5];
 
+    /** Distances offered for "within X miles of" searches. */
+    public const RADII = [1, 3, 5, 10, 25, 50];
+
     /** Kinds of business one search can cover. */
     public const MAX_TERMS = 5;
 
@@ -52,6 +55,7 @@ class ProspectDiscovery
         protected BusinessFinder $finder,
         protected EntitlementService $entitlements,
         protected ProspectImporter $importer,
+        protected Geocoder $geocoder,
     ) {}
 
     public function isAvailable(): bool
@@ -60,7 +64,7 @@ class ProspectDiscovery
     }
 
     /**
-     * @param  array{category: string|null, keyword: string|null, location: string, max_results: int, min_rating: float|null, min_reviews: int|null, website: string, terms?: list<array{keyword: string, category: string|null}>}  $criteria
+     * @param  array{category: string|null, keyword: string|null, location: string, max_results: int, min_rating: float|null, min_reviews: int|null, website: string, terms?: list<array{keyword: string, category: string|null}>, radius_miles?: int|null, near?: string|null}  $criteria
      *
      * @throws ValidationException
      */
@@ -72,11 +76,26 @@ class ProspectDiscovery
 
         $this->entitlements->ensureCanAdd($workspace->id, Entitlement::ProspectSearchesPerMonth);
 
+        // Find the centre before anything is spent on the search.
+        $centre = null;
+
+        if (! empty($criteria['radius_miles'])) {
+            $near = $criteria['near'] ?? null;
+            $centre = $this->geocoder->locate($near ? "{$near}, {$criteria['location']}" : $criteria['location']);
+
+            if ($centre === null) {
+                throw ValidationException::withMessages(['near' => __('We could not find that point on the map. Try a street address or ZIP code.')]);
+            }
+        }
+
         $search = new ProspectSearch([
             'category' => $criteria['category'],
             'keyword' => $criteria['keyword'],
             'location' => $criteria['location'],
-            'filters' => Arr::only($criteria, ['max_results', 'min_rating', 'min_reviews', 'website', 'terms']),
+            'filters' => [
+                ...Arr::only($criteria, ['max_results', 'min_rating', 'min_reviews', 'website', 'terms']),
+                ...($centre ? ['radius_miles' => (int) $criteria['radius_miles'], 'near' => $criteria['near'] ?? null, 'centre' => $centre] : []),
+            ],
             'provider' => $this->finder->name(),
             'status' => ProspectSearch::QUEUED,
         ]);
@@ -158,11 +177,20 @@ class ProspectDiscovery
 
         foreach ($result->businesses as $business) {
             if ($this->matches($business, $filters)) {
-                $results[$business->placeId] ??= [...$business->toArray(), 'market' => $terms[$step]['category']];
+                $results[$business->placeId] ??= [
+                    ...$business->toArray(),
+                    'market' => $terms[$step]['category'],
+                    'distance_miles' => $this->distance($business, $filters),
+                ];
             }
         }
 
         $more = $step + 1 < count($terms);
+
+        // Nearest first.
+        if (isset($filters['centre'])) {
+            uasort($results, fn (array $a, array $b): int => ($a['distance_miles'] ?? 0) <=> ($b['distance_miles'] ?? 0));
+        }
 
         $search->forceFill([
             'status' => $more ? ProspectSearch::RUNNING : ProspectSearch::COMPLETED,
@@ -307,7 +335,7 @@ class ProspectDiscovery
     }
 
     /**
-     * @param  array{max_results?: int, min_rating?: float|null, min_reviews?: int|null, website?: string}  $filters
+     * @param  array{max_results?: int, min_rating?: float|null, min_reviews?: int|null, website?: string, radius_miles?: int, centre?: array{lat: float, lng: float}}  $filters
      */
     protected function matches(FoundBusiness $business, array $filters): bool
     {
@@ -319,10 +347,31 @@ class ProspectDiscovery
             return false;
         }
 
+        // A business with no position cannot be shown to be close enough.
+        if (isset($filters['centre'], $filters['radius_miles'])) {
+            $distance = $this->distance($business, $filters);
+
+            if ($distance === null || $distance > $filters['radius_miles']) {
+                return false;
+            }
+        }
+
         return match ($filters['website'] ?? 'any') {
             'with' => $business->website !== null,
             'without' => $business->website === null,
             default => true,
         };
+    }
+
+    /**
+     * @param  array{centre?: array{lat: float, lng: float}}  $filters
+     */
+    protected function distance(FoundBusiness $business, array $filters): ?float
+    {
+        if (! isset($filters['centre']) || $business->latitude === null || $business->longitude === null) {
+            return null;
+        }
+
+        return round(Geocoder::miles($filters['centre']['lat'], $filters['centre']['lng'], $business->latitude, $business->longitude), 1);
     }
 }

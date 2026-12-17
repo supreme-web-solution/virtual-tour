@@ -352,3 +352,33 @@ test('another workspace\'s search cannot be removed', function () {
 
     $this->actingAs($this->owner)->delete(route('discover.destroy', $other))->assertNotFound();
 });
+
+test('a distance search keeps only businesses inside the radius, nearest first', function () {
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::response([['lat' => '30.2672', 'lon' => '-97.7431']])]);
+    finder([FakeBusinessFinder::completed([
+        business('far', ['latitude' => 30.5083, 'longitude' => -97.6789]),
+        business('near', ['latitude' => 30.2750, 'longitude' => -97.7400]),
+        business('here', ['latitude' => 30.2672, 'longitude' => -97.7431]),
+        business('unplaced'),
+    ])]);
+
+    $this->actingAs($this->owner)->post(route('discover.store'), searchFor(['location' => 'Austin, United States', 'radius_miles' => 5, 'near' => '78701']))
+        ->assertSessionHasNoErrors();
+
+    $search = ProspectSearch::sole();
+    expect(array_column($search->results, 'place_id'))->toBe(['here', 'near'])
+        ->and($search->results[1]['distance_miles'])->toBeGreaterThan(0.0)
+        ->and($search->filters['radius_miles'])->toBe(5);
+    Http::assertSent(fn (HttpRequest $request) => str_contains(urldecode($request->url()), '78701, Austin'));
+});
+
+test('a centre that is not on the map stops the search before it is paid for', function () {
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::response([])]);
+    $finder = finder([]);
+
+    $this->actingAs($this->owner)->post(route('discover.store'), searchFor(['radius_miles' => 5, 'near' => 'nowhere at all']))
+        ->assertSessionHasErrors('near');
+
+    expect(ProspectSearch::count())->toBe(0)
+        ->and($finder->queries)->toBe([]);
+});

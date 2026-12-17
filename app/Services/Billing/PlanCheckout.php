@@ -3,25 +3,25 @@
 namespace App\Services\Billing;
 
 use App\Enums\PaymentProvider;
+use App\Enums\SubscriptionStatus;
 use App\Models\Plan;
 use App\Models\PlanPayment;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Payments\Charge;
 use App\Services\Payments\Checkout;
 use App\Services\Payments\PaymentException;
+use App\Services\Payments\RemoteSubscription;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Agencies paying Tourverse for a plan by card, one month at a time into
+ * Agencies subscribing to a Tourverse plan by card, charged every month into
  * Tourverse's own Stripe or PayPal account. It can be switched off, and
- * assigning plans by hand always works either way.
- *
- * A payment buys one month. Nothing is charged again by itself: when the month
- * ends the workspace goes back to the default plan until it pays again.
+ * assigning plans by hand always works either way. Renewals and failed
+ * payments are handled by RecurringBilling.
  */
 class PlanCheckout
 {
@@ -66,6 +66,29 @@ class PlanCheckout
     }
 
     /**
+     * Free days this workspace would get: once, before its first card payment.
+     */
+    public function freeTrialDays(Workspace $workspace): int
+    {
+        $paidBefore = $workspace->subscriptions()->whereIn('provider', PaymentProvider::values())->exists();
+
+        return $paidBefore ? 0 : max(0, (int) config('plans.checkout.trial_days'));
+    }
+
+    /**
+     * Days still paid for on this plan after cancelling: subscribing again
+     * starts charging only once they are used up.
+     */
+    protected function daysAlreadyPaid(?Subscription $current, Plan $plan): int
+    {
+        if ($current === null || $current->plan_id !== $plan->id || $current->auto_renew || PaymentProvider::tryFrom($current->provider) === null) {
+            return 0;
+        }
+
+        return $current->current_period_end?->isFuture() ? (int) ceil(now()->diffInDays($current->current_period_end)) : 0;
+    }
+
+    /**
      * The keys, with PayPal's live or sandbox mode worked out once and remembered.
      *
      * @return array<string, string>
@@ -95,6 +118,15 @@ class PlanCheckout
             throw new PaymentException(__('This plan cannot be paid for online right now.'));
         }
 
+        $current = $workspace->subscriptions()->current()->first();
+
+        if ($current !== null && $current->plan_id === $plan->id && $current->auto_renew && $current->isCardSubscription()) {
+            throw new PaymentException(__('You are already subscribed to this plan.'));
+        }
+
+        $paidDays = $this->daysAlreadyPaid($current, $plan);
+        $trialDays = $this->freeTrialDays($workspace);
+
         $payment = PlanPayment::create([
             'workspace_id' => $workspace->id,
             'plan_id' => $plan->id,
@@ -103,15 +135,17 @@ class PlanCheckout
             'reference' => 'tvp-'.Str::lower(Str::random(28)),
             'amount_cents' => $plan->price_monthly,
             'currency' => $plan->currency,
+            'trial_days' => $paidDays ?: $trialDays,
+            'is_free_trial' => $paidDays === 0 && $trialDays > 0,
             'status' => 'pending',
         ]);
 
-        $started = $provider->gateway()->start(Charge::of($payment), $this->credentials($provider), new Checkout(
-            title: __(':app :plan plan, one month', ['app' => config('app.name'), 'plan' => $plan->name]),
+        $started = $provider->recurring()->startSubscription(Charge::of($payment), $this->credentials($provider), new Checkout(
+            title: __(':app :plan plan, monthly', ['app' => config('app.name'), 'plan' => $plan->name]),
             customerEmail: $user->email,
             returnUrl: route('billing.return', $payment->reference),
             cancelUrl: route('billing.index', ['payment' => 'cancelled']),
-        ));
+        ), (int) $payment->trial_days);
 
         $payment->update(['external_id' => $started['external_id']]);
 
@@ -131,55 +165,64 @@ class PlanCheckout
         }
 
         try {
-            $state = $payment->provider->gateway()->check(Charge::of($payment), $this->credentials($payment->provider));
+            $remote = $payment->provider->recurring()->checkoutSubscription((string) $payment->external_id, $this->credentials($payment->provider));
         } catch (PaymentException) {
             return 'pending';
         }
 
-        $payment->update(['checked_at' => now(), 'status' => $state->status === 'failed' ? 'failed' : 'pending']);
+        $status = $remote->state === RemoteSubscription::CANCELLED ? 'failed' : 'pending';
+        $payment->update(['checked_at' => now(), 'status' => $status]);
 
-        if ($state->status !== 'paid') {
-            return $state->status;
+        if (! in_array($remote->state, [RemoteSubscription::ACTIVE, RemoteSubscription::TRIALING], true)) {
+            return $status;
         }
 
-        if ($state->amountCents !== (int) $payment->amount_cents || $state->currency !== $payment->currency) {
-            Log::warning('A plan payment did not match its plan.', ['payment_id' => $payment->id]);
+        if (($remote->amountCents !== null && $remote->amountCents !== (int) $payment->amount_cents)
+            || ($remote->currency !== null && $remote->currency !== $payment->currency)
+            || ($remote->reference !== null && $remote->reference !== $payment->reference)) {
+            Log::warning('A plan subscription did not match what was asked for.', ['payment_id' => $payment->id]);
 
             return 'pending';
         }
 
-        DB::transaction(function () use ($payment): void {
-            // Only the first confirmation of an attempt counts.
-            if (PlanPayment::whereKey($payment->id)->where('status', 'pending')->update(['status' => 'paid', 'paid_at' => now()]) === 0) {
-                return;
-            }
-
-            $workspace = Workspace::whereKey($payment->workspace_id)->lockForUpdate()->firstOrFail();
-            $plan = Plan::findOrFail($payment->plan_id);
-            $current = $workspace->subscriptions()->current()->first();
-
-            // Paying again for the same plan before it ends adds a month to the end.
-            $from = $current !== null
-                && $current->plan_id === $plan->id
-                && $current->provider === $payment->provider->value
-                && $current->current_period_end?->isFuture()
-                    ? $current->current_period_end
-                    : now();
-
-            $subscription = $this->subscriptions->assign(
-                $workspace,
-                $plan,
-                $payment->user,
-                periodEnd: $from->copy()->addMonthsNoOverflow((int) config('plans.period_months', 1)),
-                notes: "Paid online ({$payment->provider->label()}, {$payment->reference})",
-                provider: $payment->provider->value,
-                autoRenew: false,
-            );
-
-            $payment->update(['subscription_id' => $subscription->id]);
-        });
+        // Only the first confirmation of an attempt counts.
+        if (PlanPayment::whereKey($payment->id)->where('status', 'pending')->update(['status' => 'paid', 'paid_at' => now()]) === 1) {
+            $this->activate($payment, $remote);
+        }
 
         return 'paid';
+    }
+
+    protected function activate(PlanPayment $payment, RemoteSubscription $remote): void
+    {
+        $workspace = Workspace::findOrFail($payment->workspace_id);
+        $plan = Plan::findOrFail($payment->plan_id);
+
+        // PayPal can answer with "now" until the first charge is booked.
+        $end = $remote->periodEnd?->isAfter(now()->addDay())
+            ? $remote->periodEnd
+            : ($payment->trial_days > 0 ? now()->addDays($payment->trial_days) : now()->addMonthNoOverflow());
+
+        $subscription = $this->subscriptions->assign(
+            $workspace,
+            $plan,
+            $payment->user,
+            status: $payment->is_free_trial ? SubscriptionStatus::Trialing : SubscriptionStatus::Active,
+            periodEnd: $end,
+            notes: "Paid online ({$payment->provider->label()}, {$payment->reference})",
+            provider: $payment->provider->value,
+            autoRenew: true,
+            providerReference: $remote->id,
+            // Time already paid for had its credits; a free trial gets the trial amount.
+            credits: match (true) {
+                $payment->is_free_trial => min($plan->monthlyCredits(), max(0, (int) config('plans.checkout.trial_credits'))),
+                $payment->trial_days > 0 => 0,
+                default => null,
+            },
+        );
+
+        // Nothing has been charged yet when the first days are free.
+        $payment->update(['subscription_id' => $subscription->id, ...($payment->trial_days > 0 ? ['amount_cents' => 0] : [])]);
     }
 
     /**

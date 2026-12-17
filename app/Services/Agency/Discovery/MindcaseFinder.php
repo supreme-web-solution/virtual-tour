@@ -134,6 +134,9 @@ class MindcaseFinder implements BusinessFinder
         $rating = $this->value($row, 'rating', 'Rating');
         $reviews = $this->value($row, 'reviews', 'Reviews');
 
+        $latitude = $this->value($row, 'latitude', 'Latitude');
+        $longitude = $this->value($row, 'longitude', 'Longitude');
+
         return new FoundBusiness(
             placeId: $placeId,
             name: $name,
@@ -147,6 +150,8 @@ class MindcaseFinder implements BusinessFinder
             rating: is_numeric($rating) ? round((float) $rating, 1) : null,
             reviewsCount: is_numeric($reviews) ? (int) $reviews : null,
             type: $this->string($row, 'category', 'Category'),
+            latitude: is_numeric($latitude) ? (float) $latitude : null,
+            longitude: is_numeric($longitude) ? (float) $longitude : null,
         );
     }
 

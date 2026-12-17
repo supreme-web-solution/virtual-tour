@@ -25,6 +25,7 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CrmActivityController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscoveryController;
+use App\Http\Controllers\GoogleConnectionController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\LegalController;
 use App\Http\Controllers\MediaAssetController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OutreachController;
+use App\Http\Controllers\PanoramaCaptureController;
 use App\Http\Controllers\PaymentAccountController;
 use App\Http\Controllers\PhotoEnhanceController;
 use App\Http\Controllers\PipelineController;
@@ -54,6 +56,7 @@ use App\Http\Controllers\TourHotspotController;
 use App\Http\Controllers\TourLeadTestController;
 use App\Http\Controllers\TourPublishController;
 use App\Http\Controllers\TourSceneController;
+use App\Http\Controllers\TourStreetViewController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\Videos\PublicVideoController;
 use App\Http\Controllers\Videos\VideoActionController;
@@ -64,6 +67,7 @@ use App\Http\Controllers\Webhooks\RetellWebhookController;
 use App\Http\Controllers\Webhooks\SkyboxWebhookController;
 use App\Http\Controllers\WebsiteController;
 use App\Http\Controllers\WorkspaceController;
+use App\Http\Middleware\EnsureCameraCaptureEnabled;
 use App\Services\Agency\SiteAddress;
 use Illuminate\Support\Facades\Route;
 
@@ -203,6 +207,16 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::resource('properties', PropertyController::class);
     Route::post('properties/{property}/duplicate', [PropertyController::class, 'duplicate'])->name('properties.duplicate');
 
+    // Shooting 360° photos with the phone; 404 while switched off.
+    Route::middleware(EnsureCameraCaptureEnabled::class)->prefix('capture')->name('capture.')->group(function () {
+        Route::get('/', [PanoramaCaptureController::class, 'index'])->name('index');
+        Route::post('/', [PanoramaCaptureController::class, 'store'])->middleware('throttle:20,1')->name('store');
+        Route::get('{capture}', [PanoramaCaptureController::class, 'show'])->name('show');
+        Route::post('{capture}/frames', [PanoramaCaptureController::class, 'frame'])->middleware('throttle:200,1')->name('frames');
+        Route::post('{capture}/finish', [PanoramaCaptureController::class, 'finish'])->middleware('throttle:10,1')->name('finish');
+        Route::delete('{capture}', [PanoramaCaptureController::class, 'destroy'])->name('destroy');
+    });
+
     Route::get('media', [MediaAssetController::class, 'index'])->name('media.index');
     Route::post('media/signature', [MediaAssetController::class, 'signature'])
         ->middleware('throttle:60,1')
@@ -225,6 +239,8 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
 
     Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
     Route::post('billing/checkout', [BillingCheckoutController::class, 'store'])->middleware('throttle:10,1')->name('billing.checkout');
+    Route::post('billing/subscription/cancel', [BillingCheckoutController::class, 'cancel'])->middleware('throttle:10,1')->name('billing.subscription.cancel');
+    Route::post('billing/subscription/card', [BillingCheckoutController::class, 'card'])->middleware('throttle:10,1')->name('billing.subscription.card');
     Route::get('billing/return/{reference}', [BillingCheckoutController::class, 'return'])->middleware('throttle:30,1')->name('billing.return');
 
     Route::get('brand', [BrandController::class, 'index'])->name('brand.index');
@@ -285,6 +301,12 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::delete('tours/{tour}', [VirtualTourController::class, 'destroy'])->name('tours.destroy');
     Route::get('tours/{tour}/preview', [PublicTourController::class, 'preview'])->name('tours.preview');
     Route::post('tours/{tour}/lead-test', TourLeadTestController::class)->middleware('throttle:5,1')->name('tours.lead-test');
+    Route::get('tours/{tour}/street-view', [TourStreetViewController::class, 'show'])->name('tours.street-view.show');
+    Route::post('tours/{tour}/street-view', [TourStreetViewController::class, 'store'])->middleware('throttle:10,1')->name('tours.street-view.store');
+    Route::delete('tours/{tour}/street-view/{scene}', [TourStreetViewController::class, 'destroy'])->name('tours.street-view.destroy');
+    Route::get('integrations/google/connect', [GoogleConnectionController::class, 'connect'])->name('google.connect');
+    Route::get('integrations/google/callback', [GoogleConnectionController::class, 'callback'])->name('google.callback');
+    Route::delete('integrations/google', [GoogleConnectionController::class, 'disconnect'])->name('google.disconnect');
     Route::post('tours/{tour}/publish', [TourPublishController::class, 'store'])->name('tours.publish');
     Route::delete('tours/{tour}/publish', [TourPublishController::class, 'destroy'])->name('tours.unpublish');
 

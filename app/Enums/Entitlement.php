@@ -23,10 +23,11 @@ enum Entitlement: string
     case ApiAccess = 'api_access';
     case UnlimitedCredits = 'unlimited_credits';
     case TrackingScripts = 'tracking_scripts';
+    case StreetView = 'street_view';
 
     public function isFeature(): bool
     {
-        return in_array($this, [self::VideoStudio, self::RemoveBranding, self::AdvancedAnalytics, self::CustomDomain, self::ApiAccess, self::UnlimitedCredits, self::TrackingScripts], true);
+        return in_array($this, [self::VideoStudio, self::RemoveBranding, self::AdvancedAnalytics, self::CustomDomain, self::ApiAccess, self::UnlimitedCredits, self::TrackingScripts, self::StreetView], true);
     }
 
     /**
@@ -55,6 +56,7 @@ enum Entitlement: string
             self::ApiAccess => 'API access',
             self::UnlimitedCredits => 'Unlimited AI credits',
             self::TrackingScripts => 'Google Analytics & Tag Manager',
+            self::StreetView => 'Google Street View publishing',
         };
     }
 
@@ -79,6 +81,7 @@ enum Entitlement: string
             self::ApiAccess => 'Connect their own software.',
             self::UnlimitedCredits => 'AI actions never cost them credits.',
             self::TrackingScripts => 'Add their own tracking to public pages.',
+            self::StreetView => 'Publish real 360° photos to Google Maps.',
         };
     }
 

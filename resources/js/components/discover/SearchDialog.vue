@@ -36,7 +36,10 @@ const form = useForm({
     min_reviews: '' as string | number,
     website: 'any',
     max_results: '20',
+    radius_miles: '10',
+    near: '',
 });
+const byDistance = ref(false);
 
 watch(
     open,
@@ -54,6 +57,9 @@ watch(
         form.min_reviews = initial.min_reviews ?? '';
         form.website = initial.website;
         form.max_results = String(initial.max_results);
+        byDistance.value = Boolean(initial.radius_miles);
+        form.radius_miles = String(initial.radius_miles ?? 10);
+        form.near = initial.near;
         showFilters.value = Boolean(
             initial.min_rating ||
             initial.min_reviews ||
@@ -79,6 +85,15 @@ const websiteOptions = [
     { value: 'with', label: 'Has a website' },
     { value: 'without', label: 'No website' },
 ];
+
+const searchModes = [
+    { value: false, label: 'Whole area' },
+    { value: true, label: 'By distance' },
+];
+const radiusOptions = [1, 3, 5, 10, 25, 50].map((miles) => ({
+    value: String(miles),
+    label: miles === 1 ? '1 mile' : `${miles} miles`,
+}));
 
 const ready = computed(
     () => what.value.length > 0 && form.location.trim().length >= 2,
@@ -107,6 +122,8 @@ function submit(): void {
         })),
         min_rating: data.min_rating || null,
         min_reviews: data.min_reviews === '' ? null : data.min_reviews,
+        radius_miles: byDistance.value ? data.radius_miles : null,
+        near: byDistance.value ? data.near.trim() || null : null,
     })).post(discoverRoutes.store.url(), {
         preserveScroll: true,
         onSuccess: () => (open.value = false),
@@ -139,11 +156,67 @@ function submit(): void {
 
                     <section class="space-y-2">
                         <h3 class="text-sm font-semibold">2. Where?</h3>
+                        <div
+                            class="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm"
+                            role="group"
+                            aria-label="How to search"
+                        >
+                            <button
+                                v-for="mode in searchModes"
+                                :key="mode.label"
+                                type="button"
+                                class="rounded-md px-3 py-1 transition-colors"
+                                :class="
+                                    byDistance === mode.value
+                                        ? 'bg-card font-medium shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                "
+                                :aria-pressed="byDistance === mode.value"
+                                @click="byDistance = mode.value"
+                            >
+                                {{ mode.label }}
+                            </button>
+                        </div>
                         <LocationPicker
                             v-model="form.location"
                             :recent="recentLocations"
+                            :hide-area="byDistance"
                         />
                         <InputError :message="form.errors.location" />
+                        <div
+                            v-if="byDistance"
+                            class="grid gap-3 sm:grid-cols-[10rem_1fr]"
+                        >
+                            <div class="grid gap-1.5 text-sm font-medium">
+                                Within
+                                <NativeSelect
+                                    v-model="form.radius_miles"
+                                    :options="radiusOptions"
+                                    aria-label="Distance"
+                                />
+                            </div>
+                            <label class="grid gap-1.5 text-sm font-medium">
+                                Of this point
+                                <input
+                                    v-model="form.near"
+                                    maxlength="160"
+                                    placeholder="Address or ZIP, or leave empty for the city center"
+                                    class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                />
+                            </label>
+                            <p
+                                class="text-xs text-muted-foreground sm:col-span-2"
+                            >
+                                Keeps only businesses this close in a straight
+                                line, nearest first, so you may get fewer than
+                                you asked for.
+                            </p>
+                        </div>
+                        <InputError
+                            :message="
+                                form.errors.near || form.errors.radius_miles
+                            "
+                        />
                     </section>
 
                     <section class="space-y-3">

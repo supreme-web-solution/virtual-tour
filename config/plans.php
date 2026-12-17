@@ -25,6 +25,12 @@ return [
     // Also switchable in Admin > Settings once a Stripe or PayPal account is added there.
     'checkout' => [
         'enabled' => (bool) env('PLANS_CHECKOUT', false),
+        // Free days before the first charge, once per workspace. 0 means no trial.
+        'trial_days' => (int) env('PLANS_TRIAL_DAYS', 0),
+        // AI credits given during a free trial (never more than the plan's own).
+        'trial_credits' => (int) env('PLANS_TRIAL_CREDITS', 50),
+        // Days the plan stays on after a failed monthly payment.
+        'grace_days' => (int) env('PLANS_GRACE_DAYS', 7),
     ],
 
     'unlimited' => [
@@ -43,6 +49,7 @@ return [
         'api_access' => true,
         'unlimited_credits' => false,
         'tracking_scripts' => true,
+        'street_view' => true,
     ],
 
     'defaults' => [
@@ -80,7 +87,7 @@ return [
                 'properties' => 100, 'tours' => 100, 'scenes_per_tour' => 80, 'storage_mb' => 50_000,
                 'team_members' => 10, 'videos_per_month' => 50, 'prospect_searches_per_month' => 150, 'monthly_credits' => 500,
                 'video_studio' => true, 'remove_branding' => true, 'advanced_analytics' => true,
-                'custom_domain' => true, 'api_access' => false,
+                'custom_domain' => true, 'api_access' => false, 'street_view' => true,
             ],
         ],
         [
@@ -92,7 +99,7 @@ return [
                 'properties' => null, 'tours' => null, 'scenes_per_tour' => null, 'storage_mb' => null,
                 'team_members' => null, 'videos_per_month' => null, 'prospect_searches_per_month' => 500, 'monthly_credits' => 2000,
                 'video_studio' => true, 'remove_branding' => true, 'advanced_analytics' => true,
-                'custom_domain' => true, 'api_access' => true, 'tracking_scripts' => true,
+                'custom_domain' => true, 'api_access' => true, 'tracking_scripts' => true, 'street_view' => true,
             ],
         ],
     ],

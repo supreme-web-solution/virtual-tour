@@ -161,6 +161,18 @@ class PlatformSettings
                 'testable' => true,
                 'fields' => ['zernio_key' => $secret('ai_calling.zernio.api_key', 'API key')],
             ],
+            'google' => [
+                'tab' => 'services',
+                'title' => 'Google Street View',
+                'description' => 'Lets people publish their own real 360° photos to Google Maps.',
+                'link' => 'https://console.cloud.google.com/apis/credentials',
+                'required' => false,
+                'testable' => false,
+                'fields' => [
+                    'google_client_id' => $text('services.google.client_id', 'OAuth client ID'),
+                    'google_client_secret' => $secret('services.google.client_secret', 'OAuth client secret'),
+                ],
+            ],
             'cloudflare' => [
                 'tab' => 'services',
                 'title' => 'Cloudflare custom domains',
@@ -191,12 +203,15 @@ class PlatformSettings
             'plan_payments' => [
                 'tab' => 'payments',
                 'title' => 'Plan payments',
-                'description' => 'Lets agencies pay for their Tourverse plan by card, one month at a time. Switch it off and plans are assigned by hand, exactly as before.',
+                'description' => 'Lets agencies subscribe to their Tourverse plan by card, charged every month. Switch it off and plans are assigned by hand, exactly as before.',
                 'link' => 'https://dashboard.stripe.com/apikeys',
                 'required' => false,
                 'testable' => true,
                 'fields' => [
                     'plan_checkout' => ['config' => 'plans.checkout.enabled', 'label' => 'Let agencies pay for plans online', 'type' => 'toggle', 'help' => 'Needs a Stripe key or PayPal keys below. Plans you assign by hand keep working either way.'],
+                    'plan_trial_days' => ['config' => 'plans.checkout.trial_days', 'label' => 'Free trial (days)', 'type' => 'number', 'min' => 0, 'max' => 365, 'help' => 'Free days before the first charge, once per workspace. 0 means no trial.'],
+                    'plan_trial_credits' => ['config' => 'plans.checkout.trial_credits', 'label' => 'AI credits during a free trial', 'type' => 'number', 'min' => 0, 'max' => 100000],
+                    'plan_grace_days' => ['config' => 'plans.checkout.grace_days', 'label' => 'Grace period (days)', 'type' => 'number', 'min' => 0, 'max' => 60, 'help' => 'How long the plan stays on after a monthly payment fails.'],
                     'plan_stripe_key' => $secret('services.plan_payments.stripe.secret_key', 'Stripe secret key', 'Starts with sk_live_ (or sk_test_ while testing).'),
                     'plan_paypal_id' => $text('services.plan_payments.paypal.client_id', 'PayPal client ID'),
                     'plan_paypal_secret' => $secret('services.plan_payments.paypal.client_secret', 'PayPal client secret'),

@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $external_id
  * @property int $amount_cents
  * @property string $currency
+ * @property int $trial_days
+ * @property bool $is_free_trial
  * @property string $status pending, paid or failed
  * @property CarbonInterface|null $checked_at
  * @property CarbonInterface|null $paid_at
@@ -41,6 +43,7 @@ class PlanPayment extends Model
     {
         return [
             'provider' => PaymentProvider::class,
+            'is_free_trial' => 'boolean',
             'checked_at' => 'datetime',
             'paid_at' => 'datetime',
         ];

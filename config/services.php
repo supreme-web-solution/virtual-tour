@@ -65,6 +65,18 @@ return [
         'base_url' => env('MINDCASE_BASE_URL', 'https://api.mindcase.co/v1'),
     ],
 
+    // Google OAuth client, used to publish real 360° photos to Street View.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'min_panorama_width' => 3840,
+    ],
+
+    // Looks up the centre point for "within X miles" business searches.
+    'geocoder' => [
+        'url' => env('GEOCODER_URL', 'https://nominatim.openstreetmap.org/search'),
+    ],
+
     // Cloudflare for SaaS: certificates and routing for customers' custom domains.
     'cloudflare' => [
         'api_token' => env('CLOUDFLARE_API_TOKEN'),

@@ -4,6 +4,7 @@ namespace App\Enums;
 
 use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\PayPalGateway;
+use App\Services\Payments\RecurringGateway;
 use App\Services\Payments\StripeGateway;
 
 /**
@@ -13,6 +14,23 @@ enum PaymentProvider: string
 {
     case Stripe = 'stripe';
     case PayPal = 'paypal';
+
+    /** The same provider, for monthly subscriptions. */
+    public function recurring(): RecurringGateway
+    {
+        return app(match ($this) {
+            self::Stripe => StripeGateway::class,
+            self::PayPal => PayPalGateway::class,
+        });
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
 
     public function label(): string
     {

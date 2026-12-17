@@ -41,9 +41,13 @@ class BillingController extends Controller
                 'current_period_end' => $subscription->current_period_end?->toIso8601String(),
                 'auto_renew' => $subscription->auto_renew,
                 'paid_online' => PaymentProvider::tryFrom($subscription->provider) !== null,
+                // Still charged every month, so it can be cancelled or its card changed.
+                'renews_by_card' => $subscription->isCardSubscription() && $subscription->auto_renew,
+                'grace_ends_at' => $subscription->grace_ends_at?->toIso8601String(),
             ],
             'cancelled' => $request->query('payment') === 'cancelled',
             'checkout' => [
+                'trial_days' => $providers === [] ? 0 : $checkout->freeTrialDays($workspace),
                 'providers' => array_map(fn (PaymentProvider $provider): array => ['value' => $provider->value, 'label' => $provider->label()], $providers),
                 'payments' => PlanPayment::where('workspace_id', $workspace->id)->where('status', 'paid')->with('plan')->latest('paid_at')->limit(10)->get()
                     ->map(fn (PlanPayment $payment): array => [

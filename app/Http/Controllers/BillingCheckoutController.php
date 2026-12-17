@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentProvider;
 use App\Models\Plan;
 use App\Models\PlanPayment;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Billing\PlanCheckout;
+use App\Services\Billing\RecurringBilling;
 use App\Services\Payments\PaymentException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Agencies paying for a month of a Tourverse plan by card.
+ * Agencies subscribing to a Tourverse plan by card.
  */
 class BillingCheckoutController extends Controller
 {
@@ -58,7 +60,7 @@ class BillingCheckoutController extends Controller
         $status = $this->checkout->confirm($payment);
 
         Inertia::flash('toast', match ($status) {
-            'paid' => ['type' => 'success', 'message' => __('Payment received. Your :plan plan is active until :date.', [
+            'paid' => ['type' => 'success', 'message' => __('You are subscribed. Your :plan plan renews on :date.', [
                 'plan' => $payment->plan->name,
                 'date' => $payment->fresh()?->subscription?->current_period_end?->toFormattedDateString() ?? '',
             ])],
@@ -67,6 +69,40 @@ class BillingCheckoutController extends Controller
         });
 
         return to_route('billing.index');
+    }
+
+    /** Stop the monthly charge. The plan stays until the paid time ends. */
+    public function cancel(Request $request, RecurringBilling $billing): RedirectResponse
+    {
+        Inertia::flash('toast', $billing->cancel($this->cardSubscription($request))
+            ? ['type' => 'success', 'message' => __('Your subscription is cancelled. You will not be charged again.')]
+            : ['type' => 'error', 'message' => __('We could not cancel just now. Please try again in a moment.')]);
+
+        return to_route('billing.index');
+    }
+
+    /** Send them to the provider to change the card being charged. */
+    public function card(Request $request, RecurringBilling $billing): Response
+    {
+        $subscription = $this->cardSubscription($request);
+
+        try {
+            return Inertia::location($billing->cardUrl($subscription, route('billing.index')));
+        } catch (PaymentException $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages(['plan' => __('The card page could not be opened. Please try again in a moment.')]);
+        }
+    }
+
+    protected function cardSubscription(Request $request): Subscription
+    {
+        [, $workspace] = $this->manager($request);
+        $subscription = $workspace->subscriptions()->current()->latest('id')->first();
+
+        abort_unless($subscription !== null && $subscription->isCardSubscription() && $subscription->auto_renew, 404);
+
+        return $subscription;
     }
 
     /**

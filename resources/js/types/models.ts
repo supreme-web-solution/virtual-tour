@@ -121,13 +121,15 @@ export type PlanFeature =
     | 'custom_domain'
     | 'api_access'
     | 'unlimited_credits'
-    | 'tracking_scripts';
+    | 'tracking_scripts'
+    | 'street_view';
 
 export type Features = {
     media_uploads: boolean;
     ai_analysis: boolean;
     panorama_generation: boolean;
     video_generation: boolean;
+    camera_360: boolean;
 };
 
 export type TeamComments = {

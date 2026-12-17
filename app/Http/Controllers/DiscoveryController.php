@@ -60,6 +60,8 @@ class DiscoveryController extends Controller
                     'min_rating' => $selected->filters['min_rating'] ?? null,
                     'min_reviews' => $selected->filters['min_reviews'] ?? null,
                     'website' => $selected->filters['website'] ?? 'any',
+                    'radius_miles' => $selected->filters['radius_miles'] ?? null,
+                    'near' => $selected->filters['near'] ?? '',
                 ],
                 'status' => $selected->status,
                 'error' => $selected->error,
@@ -100,6 +102,8 @@ class DiscoveryController extends Controller
             'min_rating' => ['nullable', 'numeric', Rule::in(ProspectDiscovery::RATINGS)],
             'min_reviews' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'website' => ['required', Rule::in(ProspectDiscovery::WEBSITE_FILTERS)],
+            'radius_miles' => ['nullable', 'integer', Rule::in(ProspectDiscovery::RADII)],
+            'near' => ['nullable', 'string', 'max:160'],
         ]);
 
         $terms = array_values(array_map(fn (array $term): array => [
@@ -118,6 +122,8 @@ class DiscoveryController extends Controller
             'min_rating' => isset($data['min_rating']) ? (float) $data['min_rating'] : null,
             'min_reviews' => isset($data['min_reviews']) ? (int) $data['min_reviews'] : null,
             'website' => $data['website'],
+            'radius_miles' => isset($data['radius_miles']) ? (int) $data['radius_miles'] : null,
+            'near' => isset($data['near']) ? trim($data['near']) : null,
         ]);
 
         return to_route('discover.index', ['search' => $search->ulid]);

@@ -21,9 +21,12 @@ const props = defineProps<{
         current_period_end: string | null;
         auto_renew: boolean;
         paid_online: boolean;
+        renews_by_card: boolean;
+        grace_ends_at: string | null;
     } | null;
     cancelled: boolean;
     checkout: {
+        trial_days: number;
         providers: { value: string; label: string }[];
         payments: {
             id: number;
@@ -86,6 +89,32 @@ function pay(plan: string, provider: string): void {
     );
 }
 
+/** Stops the monthly charge; the plan stays until the paid time ends. */
+function cancelSubscription(): void {
+    if (
+        confirm(
+            'Cancel your subscription? You will not be charged again, and you keep your plan until the end of the time you have paid for.',
+        )
+    ) {
+        router.post(
+            billing.subscription.cancel.url(),
+            {},
+            { preserveScroll: true },
+        );
+    }
+}
+
+function changeCard(): void {
+    router.post(
+        billing.subscription.card.url(),
+        {},
+        {
+            preserveScroll: true,
+            onError: (errors) => (payError.value = errors.plan ?? null),
+        },
+    );
+}
+
 const providerLabel = (value: string): string =>
     props.checkout.providers.find((item) => item.value === value)?.label ??
     value;
@@ -136,9 +165,13 @@ function lowerFirst(label: string): string {
                         <template v-if="subscription?.current_period_end">
                             ·
                             {{
-                                subscription.paid_online
-                                    ? 'paid until'
-                                    : 'credits renew'
+                                subscription.status === 'trialing'
+                                    ? 'free trial ends'
+                                    : subscription.renews_by_card
+                                      ? 'renews'
+                                      : subscription.paid_online
+                                        ? 'ends'
+                                        : 'credits renew'
                             }}
                             {{ formatDate(subscription.current_period_end) }}
                         </template>
@@ -148,8 +181,29 @@ function lowerFirst(label: string): string {
                     v-if="subscription?.status === 'past_due'"
                     class="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
                 >
-                    Your payment is past due. Contact us to keep your plan.
+                    <template v-if="subscription.renews_by_card">
+                        Your last payment did not go through. Update your card
+                        by {{ formatDate(subscription.grace_ends_at ?? '') }} to
+                        keep your plan.
+                    </template>
+                    <template v-else>
+                        Your payment is past due. Contact us to keep your plan.
+                    </template>
                 </p>
+                <div
+                    v-if="subscription?.renews_by_card"
+                    class="flex flex-wrap gap-2"
+                >
+                    <Button size="sm" variant="outline" @click="changeCard"
+                        >Change card</Button
+                    >
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        @click="cancelSubscription"
+                        >Cancel subscription</Button
+                    >
+                </div>
                 <p
                     v-if="cancelled"
                     class="rounded-md bg-muted p-2 text-sm text-muted-foreground"
@@ -208,8 +262,14 @@ function lowerFirst(label: string): string {
                     v-if="checkout.providers.length"
                     class="text-sm text-muted-foreground"
                 >
-                    Pay by card for one month at a time. Nothing renews by
-                    itself, and switching plan starts a new month today.
+                    Paid by card every month until you cancel. Switching plan
+                    starts the new one today.
+                    <span
+                        v-if="checkout.trial_days"
+                        class="font-medium text-foreground"
+                    >
+                        Your first {{ checkout.trial_days }} days are free.
+                    </span>
                 </p>
                 <InputError :message="payError ?? undefined" />
             </div>
@@ -272,7 +332,10 @@ function lowerFirst(label: string): string {
                         </li>
                     </ul>
                     <div
-                        v-if="plan.pay_with.length"
+                        v-if="
+                            plan.pay_with.length &&
+                            !(plan.is_current && subscription?.renews_by_card)
+                        "
                         class="mt-auto flex flex-col gap-2 pt-2"
                     >
                         <Button
@@ -283,10 +346,10 @@ function lowerFirst(label: string): string {
                             @click="pay(plan.id, provider)"
                         >
                             {{
-                                plan.is_current && subscription?.paid_online
-                                    ? 'Add a month'
+                                checkout.trial_days
+                                    ? 'Start free trial'
                                     : plan.is_current
-                                      ? 'Pay for a month'
+                                      ? 'Subscribe'
                                       : 'Choose this plan'
                             }}
                             <template v-if="checkout.providers.length > 1">
@@ -310,7 +373,7 @@ function lowerFirst(label: string): string {
                     class="flex flex-wrap items-center justify-between gap-2 py-2"
                 >
                     <span
-                        >{{ item.plan }} plan, one month
+                        >{{ item.plan }} plan
                         <span class="text-muted-foreground"
                             >· {{ item.provider }} ·
                             {{ formatDate(item.paid_at) }}</span

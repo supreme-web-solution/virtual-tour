@@ -13,6 +13,7 @@ export type SearchResult = {
     rating: number | null;
     reviews_count: number | null;
     type: string | null;
+    distance_miles?: number | null;
 };
 
 export type SearchSummary = {
@@ -33,6 +34,9 @@ export type SearchCriteria = {
     min_rating: number | null;
     min_reviews: number | null;
     website: string;
+    /** Null searches the whole place; a number keeps only businesses this close. */
+    radius_miles: number | null;
+    near: string;
 };
 
 export type SelectedSearch = {

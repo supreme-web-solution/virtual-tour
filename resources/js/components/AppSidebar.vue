@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     BarChart3,
     Building2,
+    Camera,
     Clapperboard,
     Coins,
     CreditCard,
@@ -67,6 +68,7 @@ import packages from '@/routes/packages';
 import discover from '@/routes/discover';
 import projects from '@/routes/projects';
 import proposals from '@/routes/proposals';
+import capture from '@/routes/capture';
 import resources from '@/routes/resources';
 import prospects from '@/routes/prospects';
 import type { NavItem } from '@/types';
@@ -88,6 +90,9 @@ const createNavItems = computed<NavItem[]>(() => [
         : []),
     { title: 'Properties', href: properties.index(), icon: Building2 },
     { title: 'Media library', href: media.index(), icon: Images },
+    ...(page.props.features.camera_360
+        ? [{ title: '360° camera', href: capture.index(), icon: Camera }]
+        : []),
 ]);
 
 // Winning work, in the order it happens. The pipeline board sits inside

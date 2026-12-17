@@ -14,6 +14,8 @@ import {
 const props = defineProps<{
     /** Places searched before, offered as one-tap choices. */
     recent: string[];
+    /** A distance search has its own centre point instead of a neighborhood. */
+    hideArea?: boolean;
 }>();
 
 const location = defineModel<string>({ required: true });
@@ -25,6 +27,11 @@ if (place.city) {
 }
 
 watch(place, () => (location.value = formatPlace(place)));
+watch(
+    () => props.hideArea,
+    (hidden) => hidden && (place.area = ''),
+    { immediate: true },
+);
 watch(location, (value) => {
     if (value && value !== formatPlace(place)) {
         Object.assign(place, parsePlace(value));
@@ -151,7 +158,10 @@ const field =
                 </button>
             </div>
         </div>
-        <label v-if="place.city" class="grid gap-1.5 text-sm font-medium">
+        <label
+            v-if="place.city && !hideArea"
+            class="grid gap-1.5 text-sm font-medium"
+        >
             Neighborhood or ZIP
             <span class="sr-only">(optional)</span>
             <input

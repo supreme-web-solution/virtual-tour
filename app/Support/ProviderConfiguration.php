@@ -32,7 +32,7 @@ class ProviderConfiguration
     /**
      * Feature flags safe to share with the browser (booleans only, never secrets).
      *
-     * @return array{media_uploads: bool, ai_analysis: bool, panorama_generation: bool, video_generation: bool}
+     * @return array{media_uploads: bool, ai_analysis: bool, panorama_generation: bool, video_generation: bool, camera_360: bool}
      */
     public function features(): array
     {
@@ -41,7 +41,14 @@ class ProviderConfiguration
             'ai_analysis' => $this->openAi(),
             'panorama_generation' => $this->skybox(),
             'video_generation' => $this->fal(),
+            'camera_360' => $this->camera360(),
         ];
+    }
+
+    /** Shooting 360° photos in the app: switched on in the environment, with storage to keep them. */
+    public function camera360(): bool
+    {
+        return (bool) config('capture.enabled') && $this->cloudinary();
     }
 
     protected function filled(string ...$keys): bool

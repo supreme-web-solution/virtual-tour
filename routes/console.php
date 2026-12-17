@@ -3,6 +3,7 @@
 use App\Enums\GenerationStatus;
 use App\Jobs\Panorama\PollPanoramaGeneration;
 use App\Models\AiGeneration;
+use App\Models\PanoramaCapture;
 use App\Models\User;
 use App\Models\WorkspaceDomain;
 use App\Services\Agency\Billing;
@@ -18,6 +19,7 @@ use App\Services\Video\VideoAssemblyService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -186,3 +188,17 @@ Artisan::command('generations:release-stuck {--minutes=60 : How long a queued jo
 })->purpose('Cancel AI jobs that never started and return their credits');
 
 Schedule::command('generations:release-stuck')->everyTenMinutes()->withoutOverlapping();
+
+/*
+ * 360° captures that were started and never finished leave photos behind.
+ */
+Artisan::command('captures:prune', function () {
+    $old = PanoramaCapture::where('status', PanoramaCapture::COLLECTING)->where('updated_at', '<', now()->subDay())->get();
+    $old->each(function (PanoramaCapture $capture): void {
+        Storage::disk('local')->deleteDirectory($capture->folder());
+        $capture->delete();
+    });
+    $this->info("Removed {$old->count()} unfinished capture(s).");
+})->purpose('Delete photos from 360° captures that were never finished');
+
+Schedule::command('captures:prune')->daily();
