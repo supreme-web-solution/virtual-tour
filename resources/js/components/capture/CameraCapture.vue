@@ -29,6 +29,8 @@ const phase = ref<'intro' | 'starting' | 'shooting' | 'sending'>('intro');
 const error = ref<string | null>(null);
 const sendingFailed = ref(false);
 const holding = ref(0);
+/** No motion readings: the person turns by the instructions and taps. */
+const manual = ref(false);
 
 let stream: MediaStream | null = null;
 let captureId: string | null = null;
@@ -62,6 +64,38 @@ const next = computed<{ target: Target; index: number } | null>(() => {
                   ? item
                   : best,
           );
+});
+
+/** What to do for the next photo when the phone cannot tell where it points. */
+const manualHint = computed(() => {
+    if (!next.value) {
+        return 'All photos taken';
+    }
+
+    const { target, index } = next.value;
+
+    if (target.pitch === 90) {
+        return 'Point at the ceiling, then tap';
+    }
+
+    if (target.pitch === -90) {
+        return 'Point at the floor, then tap';
+    }
+
+    const ring = targets.filter((item) => item.pitch === target.pitch);
+    const position = ring.indexOf(targets[index]) + 1;
+    const height =
+        target.pitch > 0
+            ? 'Tilted halfway up'
+            : target.pitch < 0
+              ? 'Tilted halfway down'
+              : 'Straight ahead';
+    const turn =
+        position === 1
+            ? 'face where you started'
+            : `turn right about ${360 / ring.length}°`;
+
+    return `${height} ${position}/${ring.length}: ${turn}, then tap`;
 });
 
 const marker = computed(() => {
@@ -107,12 +141,37 @@ const hint = computed(() => {
     return wrap(goal.yaw + startYaw - now.yaw) > 0 ? 'Turn right' : 'Turn left';
 });
 
-function moved(event: DeviceOrientationEvent): void {
+/**
+ * Some phones only send one of the two motion events. Once one of them has
+ * spoken, the other is ignored so their headings never mix.
+ */
+let sensor: string | null = null;
+const SENSOR_EVENTS = ['deviceorientation', 'deviceorientationabsolute'];
+
+function moved(raw: Event): void {
+    const event = raw as DeviceOrientationEvent;
+
     if (event.alpha === null || event.beta === null || event.gamma === null) {
         return;
     }
 
-    current.value = pose(event.alpha, event.beta, event.gamma);
+    sensor ??= event.type;
+
+    if (event.type === sensor) {
+        current.value = pose(event.alpha, event.beta, event.gamma);
+    }
+}
+
+const listen = (): void =>
+    SENSOR_EVENTS.forEach((name) => window.addEventListener(name, moved));
+
+const unlisten = (): void =>
+    SENSOR_EVENTS.forEach((name) => window.removeEventListener(name, moved));
+
+function shoot(): void {
+    if (next.value) {
+        snap(next.value.index, { ...next.value.target, roll: 0 });
+    }
 }
 
 /** Ten times a second: take the photo once the aim has been steady. */
@@ -156,7 +215,7 @@ function tick(): void {
     }
 }
 
-function snap(index: number, at: Pose): void {
+function snap(index: number, at: Pick<Pose, 'yaw' | 'pitch' | 'roll'>): void {
     const source = video.value;
 
     if (!source || startYaw === null) {
@@ -232,7 +291,7 @@ async function start(): Promise<void> {
             },
             audio: false,
         });
-        window.addEventListener('deviceorientation', moved);
+        listen();
 
         video.value!.srcObject = stream;
         await video.value!.play();
@@ -248,12 +307,15 @@ async function start(): Promise<void> {
             })
         ).id;
 
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        // Sensors can take a few seconds to wake up.
+        for (let waited = 0; !current.value && waited < 4000; waited += 200) {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+        }
 
         if (!current.value) {
-            throw new Error(
-                'No motion sensor found. Open this page on a phone.',
-            );
+            unlisten();
+            manual.value = true;
+            startYaw = 0;
         }
 
         phase.value = 'shooting';
@@ -303,7 +365,7 @@ async function finish(): Promise<void> {
 
 function release(): void {
     clearInterval(timer);
-    window.removeEventListener('deviceorientation', moved);
+    unlisten();
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
 }
@@ -352,6 +414,7 @@ onBeforeUnmount(() => {
                 />
                 <template v-if="phase === 'shooting'">
                     <span
+                        v-if="!manual"
                         class="absolute top-1/2 left-1/2 size-16 -translate-1/2 rounded-full border-4"
                         :class="holding ? 'border-emerald-400' : 'border-white'"
                         :style="{ scale: 1 - holding * 0.25 }"
@@ -368,7 +431,7 @@ onBeforeUnmount(() => {
                         class="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-black/70 px-4 py-1.5 text-sm font-medium"
                         aria-live="polite"
                     >
-                        {{ hint }}
+                        {{ manual ? manualHint : hint }}
                     </p>
                 </template>
             </div>
@@ -407,7 +470,23 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <div v-if="phase === 'shooting'" class="p-3 text-center">
+        <div
+            v-if="phase === 'shooting'"
+            class="flex flex-col items-center gap-2 p-3 text-center"
+        >
+            <template v-if="manual">
+                <p class="text-xs text-white/70">
+                    Your phone is not sharing its motion sensor, so turn as
+                    shown and tap for each photo.
+                </p>
+                <button
+                    type="button"
+                    class="size-16 rounded-full border-4 border-white bg-white/30 active:bg-white disabled:opacity-40"
+                    aria-label="Take photo"
+                    :disabled="!next"
+                    @click="shoot"
+                />
+            </template>
             <Button :disabled="taken.size < minFrames" @click="finish">
                 {{
                     taken.size < minFrames
