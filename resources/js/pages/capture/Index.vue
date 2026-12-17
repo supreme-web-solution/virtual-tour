@@ -85,9 +85,9 @@ async function remove(capture: Capture): Promise<void> {
                 <Camera /> Open camera
             </Button>
             <p class="w-full text-xs text-muted-foreground">
-                Works on a phone. Takes about 30 photos, then joins them into
-                one 360° image in your media library, ready for a tour or Google
-                Street View.
+                Works on a phone with a motion sensor. Takes 30 guided photos,
+                then joins them into one 360° image in your media library, ready
+                for a tour or Google Street View.
             </p>
         </form>
 

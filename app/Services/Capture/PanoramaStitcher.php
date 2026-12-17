@@ -12,6 +12,9 @@ use RuntimeException;
  */
 class PanoramaStitcher
 {
+    /** Share of the picture that may be left uncovered. */
+    private const MAX_EMPTY = 0.03;
+
     /**
      * @param  string  $folder  Absolute path holding the photos.
      * @param  list<array{file: string, yaw: float, pitch: float, roll: float}>  $frames
@@ -41,12 +44,17 @@ class PanoramaStitcher
             $this->run($folder, ['cpclean', '-o', 'cleaned.pto', 'matched.pto']);
             $this->run($folder, ['pto_var', '--opt', 'y,p,r,v', '-o', 'variables.pto', 'cleaned.pto']);
             $this->run($folder, ['autooptimiser', '-n', '-o', 'aligned.pto', 'variables.pto']);
-            $project = 'aligned.pto';
+
+            // Bad matches show up as an impossible lens; keep the phone's angles then.
+            if ($this->lensIsPlausible($folder.'/aligned.pto')) {
+                $project = 'aligned.pto';
+            }
         } catch (RuntimeException $exception) {
             report($exception);
         }
 
         $this->run($folder, ['pano_modify', '--projection=2', '--fov=360x180', "--canvas={$width}x{$height}", '-o', 'final.pto', $project]);
+        $this->ensureNoGaps($folder);
         $this->run($folder, ['nona', '-m', 'TIFF_m', '-o', 'part', 'final.pto']);
 
         $parts = array_map('basename', glob($folder.'/part*.tif') ?: []);
@@ -58,6 +66,51 @@ class PanoramaStitcher
         $this->run($folder, ['enblend', '--wrap=horizontal', "-f{$width}x{$height}", '--compression=90', '-o', 'panorama.jpg', ...$parts]);
 
         return $folder.'/panorama.jpg';
+    }
+
+    /**
+     * Matching may fine-tune the field of view, but not change it wildly.
+     */
+    protected function lensIsPlausible(string $project): bool
+    {
+        if (! is_file($project) || ! preg_match('/^i .*? v([0-9.]+)/m', (string) file_get_contents($project), $match)) {
+            return true;
+        }
+
+        $expected = (float) config('capture.field_of_view');
+
+        return abs((float) $match[1] - $expected) <= $expected * 0.25;
+    }
+
+    /**
+     * Draws a tiny preview of the final layout and refuses one with holes.
+     *
+     * @throws CaptureHasGaps
+     */
+    protected function ensureNoGaps(string $folder): void
+    {
+        $this->run($folder, ['pano_modify', '--canvas=360x180', '-o', 'small.pto', 'final.pto']);
+        $this->run($folder, ['nona', '-m', 'PNG', '-o', 'preview', 'small.pto']);
+
+        $image = is_file($folder.'/preview.png') ? imagecreatefrompng($folder.'/preview.png') : false;
+
+        if ($image === false) {
+            return;
+        }
+
+        $empty = $total = 0;
+
+        for ($y = 0; $y < imagesy($image); $y += 3) {
+            for ($x = 0; $x < imagesx($image); $x += 3) {
+                $total++;
+                // GD's alpha runs from 0 (solid) to 127 (clear).
+                $empty += imagecolorsforindex($image, (int) imagecolorat($image, $x, $y))['alpha'] > 100 ? 1 : 0;
+            }
+        }
+
+        if ($empty / max(1, $total) > self::MAX_EMPTY) {
+            throw new CaptureHasGaps('The panorama has holes in it.');
+        }
     }
 
     /**

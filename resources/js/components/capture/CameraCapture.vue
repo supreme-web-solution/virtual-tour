@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, X } from '@lucide/vue';
+import { ArrowUp, Loader2, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { Button } from '@/components/ui/button';
 import { HttpError, postFile, postJson } from '@/lib/http';
@@ -18,7 +18,9 @@ const emit = defineEmits<{ close: []; finished: [] }>();
 /** How close the aim must be, and for how long, before the photo is taken. */
 const AIM_DEGREES = 6;
 const LEVEL_DEGREES = 8;
-const HOLD_MS = 600;
+const HOLD_MS = 700;
+/** Movement between two checks that still counts as holding still. */
+const STEADY_DEGREES = 1.5;
 
 const targets = captureTargets();
 const video = ref<HTMLVideoElement | null>(null);
@@ -29,13 +31,12 @@ const phase = ref<'intro' | 'starting' | 'shooting' | 'sending'>('intro');
 const error = ref<string | null>(null);
 const sendingFailed = ref(false);
 const holding = ref(0);
-/** No motion readings: the person turns by the instructions and taps. */
-const manual = ref(false);
 
 let stream: MediaStream | null = null;
 let captureId: string | null = null;
 let startYaw: number | null = null;
 let heldSince: number | null = null;
+let previous: Pose | null = null;
 let uploads: Promise<unknown> = Promise.resolve();
 const failed = new Map<number, FormData>();
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -66,38 +67,6 @@ const next = computed<{ target: Target; index: number } | null>(() => {
           );
 });
 
-/** What to do for the next photo when the phone cannot tell where it points. */
-const manualHint = computed(() => {
-    if (!next.value) {
-        return 'All photos taken';
-    }
-
-    const { target, index } = next.value;
-
-    if (target.pitch === 90) {
-        return 'Point at the ceiling, then tap';
-    }
-
-    if (target.pitch === -90) {
-        return 'Point at the floor, then tap';
-    }
-
-    const ring = targets.filter((item) => item.pitch === target.pitch);
-    const position = ring.indexOf(targets[index]) + 1;
-    const height =
-        target.pitch > 0
-            ? 'Tilted halfway up'
-            : target.pitch < 0
-              ? 'Tilted halfway down'
-              : 'Straight ahead';
-    const turn =
-        position === 1
-            ? 'face where you started'
-            : `turn right about ${360 / ring.length}°`;
-
-    return `${height} ${position}/${ring.length}: ${turn}, then tap`;
-});
-
 const marker = computed(() => {
     if (!current.value || !next.value || startYaw === null) {
         return null;
@@ -110,6 +79,20 @@ const marker = computed(() => {
         props.fieldOfView,
         aspect.value,
     );
+});
+
+/** Which way to move when the dot is out of view, in screen degrees. */
+const arrow = computed(() => {
+    const now = current.value;
+    const goal = next.value?.target;
+
+    if (marker.value || !now || !goal || startYaw === null) {
+        return null;
+    }
+
+    const across = wrap(goal.yaw + startYaw - now.yaw);
+
+    return Math.atan2(across, goal.pitch - now.pitch) * (180 / Math.PI);
 });
 
 const hint = computed(() => {
@@ -168,12 +151,6 @@ const listen = (): void =>
 const unlisten = (): void =>
     SENSOR_EVENTS.forEach((name) => window.removeEventListener(name, moved));
 
-function shoot(): void {
-    if (next.value) {
-        snap(next.value.index, { ...next.value.target, roll: 0 });
-    }
-}
-
 /** Ten times a second: take the photo once the aim has been steady. */
 function tick(): void {
     const now = current.value;
@@ -191,12 +168,24 @@ function tick(): void {
         return;
     }
 
+    const turned = previous
+        ? previous.forward.reduce(
+              (sum, value, axis) => sum + value * now.forward[axis],
+              0,
+          )
+        : 1;
+    const moving =
+        Math.acos(Math.min(1, turned)) * (180 / Math.PI) > STEADY_DEGREES;
+    previous = now;
+
     const { target, index } = next.value;
     const steep = Math.abs(target.pitch) === 90;
-    const aimed = steep
-        ? Math.abs(now.pitch - target.pitch) < AIM_DEGREES * 2
-        : away(now, target, startYaw) < AIM_DEGREES &&
-          Math.abs(now.roll) < LEVEL_DEGREES;
+    const aimed =
+        !moving &&
+        (steep
+            ? Math.abs(now.pitch - target.pitch) < AIM_DEGREES * 2
+            : away(now, target, startYaw) < AIM_DEGREES &&
+              Math.abs(now.roll) < LEVEL_DEGREES);
 
     if (!aimed) {
         heldSince = null;
@@ -215,7 +204,7 @@ function tick(): void {
     }
 }
 
-function snap(index: number, at: Pick<Pose, 'yaw' | 'pitch' | 'roll'>): void {
+function snap(index: number, at: Pose): void {
     const source = video.value;
 
     if (!source || startYaw === null) {
@@ -313,9 +302,9 @@ async function start(): Promise<void> {
         }
 
         if (!current.value) {
-            unlisten();
-            manual.value = true;
-            startYaw = 0;
+            throw new Error(
+                'This phone is not sharing its motion sensor, so it cannot shoot a 360° photo. In Chrome, allow Motion sensors under Settings, Site settings. If it still fails, the phone may not have a gyroscope: try another phone, or upload a photo from a 360° camera.',
+            );
         }
 
         phase.value = 'shooting';
@@ -414,10 +403,17 @@ onBeforeUnmount(() => {
                 />
                 <template v-if="phase === 'shooting'">
                     <span
-                        v-if="!manual"
                         class="absolute top-1/2 left-1/2 size-16 -translate-1/2 rounded-full border-4"
                         :class="holding ? 'border-emerald-400' : 'border-white'"
                         :style="{ scale: 1 - holding * 0.25 }"
+                    />
+                    <ArrowUp
+                        v-if="arrow !== null"
+                        class="absolute top-1/2 left-1/2 size-12 text-sky-400 drop-shadow"
+                        :style="{
+                            translate: '-50% -50%',
+                            transform: `rotate(${arrow}deg) translateY(-4.5rem)`,
+                        }"
                     />
                     <span
                         v-if="marker"
@@ -431,7 +427,7 @@ onBeforeUnmount(() => {
                         class="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-black/70 px-4 py-1.5 text-sm font-medium"
                         aria-live="polite"
                     >
-                        {{ manual ? manualHint : hint }}
+                        {{ hint }}
                     </p>
                 </template>
             </div>
@@ -451,7 +447,14 @@ onBeforeUnmount(() => {
                             A tripod or monopod gives a much cleaner result.
                         </li>
                         <li>Turn on the lights and keep people still.</li>
-                        <li>Line each dot up with the circle and hold.</li>
+                        <li>
+                            Line each dot up with the circle and hold still. The
+                            photo takes itself.
+                        </li>
+                        <li>
+                            Take all {{ targets.length }}, including the ceiling
+                            and floor. Avoid mirrors.
+                        </li>
                     </ul>
                     <Button @click="start">Start camera</Button>
                 </template>
@@ -474,19 +477,6 @@ onBeforeUnmount(() => {
             v-if="phase === 'shooting'"
             class="flex flex-col items-center gap-2 p-3 text-center"
         >
-            <template v-if="manual">
-                <p class="text-xs text-white/70">
-                    Your phone is not sharing its motion sensor, so turn as
-                    shown and tap for each photo.
-                </p>
-                <button
-                    type="button"
-                    class="size-16 rounded-full border-4 border-white bg-white/30 active:bg-white disabled:opacity-40"
-                    aria-label="Take photo"
-                    :disabled="!next"
-                    @click="shoot"
-                />
-            </template>
             <Button :disabled="taken.size < minFrames" @click="finish">
                 {{
                     taken.size < minFrames

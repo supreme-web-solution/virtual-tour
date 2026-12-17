@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\PanoramaCapture;
+use App\Services\Capture\CaptureHasGaps;
 use App\Services\Capture\PanoramaStitcher;
 use App\Services\Media\MediaLibraryService;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -34,7 +35,13 @@ class StitchPanoramaCapture implements ShouldQueue
             return;
         }
 
-        $path = $stitcher->stitch(Storage::disk('local')->path($this->capture->folder()), $this->capture->frames ?? []);
+        try {
+            $path = $stitcher->stitch(Storage::disk('local')->path($this->capture->folder()), $this->capture->frames ?? []);
+        } catch (CaptureHasGaps) {
+            $this->giveUp(__('The photos did not cover the whole room. Shoot again, taking every dot from one spot.'));
+
+            return;
+        }
         $asset = $library->registerCapture($this->capture, $path);
 
         $this->capture->forceFill(['status' => PanoramaCapture::COMPLETED, 'media_asset_id' => $asset->id, 'error' => null])->save();
@@ -43,10 +50,12 @@ class StitchPanoramaCapture implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        $this->capture->forceFill([
-            'status' => PanoramaCapture::FAILED,
-            'error' => __('The photos could not be joined into a 360° image. Try again, turning slowly from one spot.'),
-        ])->save();
+        $this->giveUp(__('The photos could not be joined into a 360° image. Try again, turning slowly from one spot.'));
+    }
+
+    protected function giveUp(string $message): void
+    {
+        $this->capture->forceFill(['status' => PanoramaCapture::FAILED, 'error' => $message])->save();
         Storage::disk('local')->deleteDirectory($this->capture->folder());
     }
 }

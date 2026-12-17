@@ -126,3 +126,29 @@ test('a stitch that fails says so', function () {
 
     expect($capture->refresh()->status)->toBe('failed')->and($capture->error)->not->toBeNull();
 });
+
+test('a result with holes is refused instead of being saved', function () {
+    Queue::fake();
+    $capture = shoot();
+    $capture->update(['status' => PanoramaCapture::STITCHING]);
+    $folder = Storage::disk('local')->path($capture->folder());
+
+    Process::fake(function ($process) use ($folder) {
+        // The small preview comes out entirely see-through.
+        if (in_array('PNG', $process->command, true)) {
+            $image = imagecreatetruecolor(360, 180);
+            imagesavealpha($image, true);
+            imagealphablending($image, false);
+            imagefill($image, 0, 0, (int) imagecolorallocatealpha($image, 0, 0, 0, 127));
+            imagepng($image, $folder.'/preview.png');
+        }
+
+        return Process::result();
+    });
+
+    app()->call([new StitchPanoramaCapture($capture->refresh()), 'handle']);
+
+    expect($capture->refresh()->status)->toBe('failed')
+        ->and($capture->error)->toContain('whole room')
+        ->and(MediaAsset::count())->toBe(0);
+});
