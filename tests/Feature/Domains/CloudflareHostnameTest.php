@@ -171,7 +171,7 @@ test('platform admins see every hostname matched to its workspace and can delete
     $this->actingAs($this->owner)->get(route('admin.cloudflare-hostnames.index'))->assertForbidden();
 
     $admin = User::factory()->withWorkspace()->create();
-    $admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($admin);
 
     $this->actingAs($admin)->get(route('admin.cloudflare-hostnames.index'))->assertInertia(fn (Assert $page) => $page
         ->where('enabled', true)

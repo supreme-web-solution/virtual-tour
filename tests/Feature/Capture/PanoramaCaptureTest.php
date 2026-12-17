@@ -92,13 +92,21 @@ test('a stitched capture becomes the workspace own panorama and the photos are r
             file_put_contents($folder.'/part0000.tif', 'x');
         }
 
+        if ($process->command[0] === 'enblend' || str_ends_with($process->command[0], 'enblend')) {
+            imagejpeg(imagecreatetruecolor(200, 100), $folder.'/panorama.jpg');
+        }
+
         return Process::result();
     });
 
-    $this->app->instance(MediaStorage::class, new class extends FakeMediaStorage
+    $this->app->instance(MediaStorage::class, $storage = new class extends FakeMediaStorage
     {
+        public string $uploaded = '';
+
         public function uploadFile(string $path, string $folder, string $resourceType): StoredAsset
         {
+            $this->uploaded = (string) file_get_contents($path);
+
             return $this->assets[$this->put($folder.'/stitched', width: 6000, height: 3000)];
         }
     });
@@ -108,7 +116,8 @@ test('a stitched capture becomes the workspace own panorama and the photos are r
     $asset = MediaAsset::sole();
     expect($capture->refresh()->status)->toBe('completed')
         ->and($asset->source_type)->toBe(AssetSource::Upload)
-        ->and($asset->isEquirectangular())->toBeTrue();
+        ->and($asset->isEquirectangular())->toBeTrue()
+        ->and($storage->uploaded)->toContain('<GPano:ProjectionType>equirectangular</GPano:ProjectionType>');
     Storage::disk('local')->assertMissing($capture->folder().'/frame00.jpg');
     Process::assertRan(fn ($process) => str_contains($process->command[0], 'pto_var') && str_contains(implode(' ', $process->command), 'y1=30,p1=0,r1=1'));
 });

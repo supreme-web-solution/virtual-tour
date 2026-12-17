@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->admin = User::factory()->withWorkspace()->create();
-    $this->admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($this->admin);
 
     $this->customer = User::factory()->withWorkspace()->create();
     $this->workspace = $this->customer->currentWorkspace;
@@ -146,16 +146,12 @@ test('the default plan and plans with subscribers cannot be deleted', function (
     expect(Plan::count())->toBe(2);
 });
 
-test('admins can grant admin access but not remove their own', function () {
-    $this->actingAs($this->admin)
-        ->patch(route('admin.users.update', $this->customer), ['is_admin' => true])
-        ->assertSessionHasNoErrors();
+test('admin access cannot be granted from the console or by a database flag', function () {
+    $this->actingAs($this->admin)->patch(route('admin.users.update', $this->customer), ['is_admin' => true]);
+    DB::table('users')->where('id', $this->customer->id)->update(['is_admin' => true]);
 
-    $this->patch(route('admin.users.update', $this->admin), ['is_admin' => false])
-        ->assertSessionHasErrors('is_admin');
-
-    expect($this->customer->fresh()->is_admin)->toBeTrue()
-        ->and($this->admin->fresh()->is_admin)->toBeTrue();
+    expect($this->customer->fresh()->is_admin)->toBeFalse();
+    $this->actingAs($this->customer->fresh())->get(route('admin.dashboard'))->assertForbidden();
 });
 
 test('failed jobs can be listed and removed', function () {
@@ -179,7 +175,7 @@ test('failed jobs can be listed and removed', function () {
     expect(DB::table('failed_jobs')->count())->toBe(0);
 });
 
-test('accounts listed in ADMIN_EMAILS reach the admin console without a flag', function () {
+test('accounts listed in ADMIN_EMAILS reach the admin console', function () {
     config(['app.admin_emails' => 'Owner@Example.com, other@example.com']);
 
     $listed = User::factory()->create(['email' => 'owner@example.com']);
@@ -197,14 +193,4 @@ test('a listed admin email grants access whether or not it is verified', functio
 
     expect($owner->is_admin)->toBeTrue();
     $this->actingAs($owner)->get(route('admin.dashboard'))->assertOk();
-});
-
-test('admin access granted by email cannot be revoked in the console', function () {
-    config(['app.admin_emails' => 'owner@example.com']);
-
-    $listed = User::factory()->create(['email' => 'owner@example.com']);
-
-    $this->actingAs($this->admin)
-        ->patch(route('admin.users.update', $listed), ['is_admin' => false])
-        ->assertSessionHasErrors('is_admin');
 });

@@ -23,10 +23,10 @@ class DatabaseSeeder extends Seeder
         }
 
         // Local test login: test@example.com / password (see UserFactory).
-        // The test user is also a platform administrator.
+        // To make it a platform administrator, add the address to ADMIN_EMAILS.
         User::factory()->withWorkspace()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
-        ])->forceFill(['is_admin' => true])->save();
+        ]);
     }
 }

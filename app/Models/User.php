@@ -27,7 +27,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property int|null $current_workspace_id
- * @property bool $is_admin Platform administrator (admin console access)
+ * @property-read bool $is_admin Platform administrator (listed in ADMIN_EMAILS)
  * @property-read Workspace|null $currentWorkspace
  * @property-read WorkspaceMember $membership Pivot, when loaded through a workspace
  * @property Carbon|null $created_at
@@ -53,7 +53,6 @@ class User extends Authenticatable
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'is_admin' => false,
     ];
 
     /**
@@ -67,20 +66,18 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'suspended_at' => 'datetime',
             'password' => 'hashed',
-            'is_admin' => 'boolean',
         ];
     }
 
     /**
-     * Platform administrator: flagged in the database, or listed in the
-     * ADMIN_EMAILS setting (verified accounts only, so nobody can claim a
-     * listed address by registering it first).
+     * Platform administrator: listed in the ADMIN_EMAILS setting, and nothing
+     * else. The admin area also asks for a verified email address.
      *
      * @return Attribute<bool, never>
      */
     protected function isAdmin(): Attribute
     {
-        return Attribute::get(fn (mixed $value): bool => (bool) $value || $this->isListedAdmin());
+        return Attribute::get(fn (): bool => $this->isListedAdmin());
     }
 
     /**
@@ -93,7 +90,7 @@ class User extends Authenticatable
             explode(',', (string) config('app.admin_emails')),
         ));
 
-        return in_array(strtolower($this->email), $listed, true);
+        return in_array(strtolower((string) $this->email), $listed, true);
     }
 
     /**

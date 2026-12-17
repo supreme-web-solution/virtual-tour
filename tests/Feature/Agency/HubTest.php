@@ -49,7 +49,7 @@ test('only platform admins manage resources and see agency figures', function ()
     $this->actingAs($this->owner)->get(route('admin.agencies'))->assertForbidden();
 
     $admin = User::factory()->withWorkspace()->create();
-    $admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($admin);
 
     $this->actingAs($admin)->post(route('admin.resources.store'), [
         'category' => 'script', 'title' => 'New script', 'body' => 'Say hello.', 'position' => 1, 'is_published' => true,
@@ -65,7 +65,7 @@ test('agency figures count prospects and time to the first client money', functi
     $invoice->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
 
     $admin = User::factory()->withWorkspace()->create();
-    $admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($admin);
 
     $this->actingAs($admin)->get(route('admin.agencies'))->assertInertia(fn (Assert $page) => $page
         ->component('admin/Agencies')

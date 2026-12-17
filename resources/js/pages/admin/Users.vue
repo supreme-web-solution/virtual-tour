@@ -26,6 +26,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import PasswordInput from '@/components/PasswordInput.vue';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useListFilters } from '@/composables/useListFilters';
@@ -38,7 +39,6 @@ type AdminUser = {
     name: string;
     email: string;
     is_admin: boolean;
-    from_env: boolean;
     suspended: boolean;
     verified: boolean;
     two_factor: boolean;
@@ -100,7 +100,6 @@ const form = useForm({
     email: '',
     password: '',
     verified: true,
-    is_admin: false,
 });
 
 function openCreate(): void {
@@ -118,7 +117,6 @@ function openEdit(user: AdminUser): void {
     form.email = user.email;
     form.password = '';
     form.verified = user.verified;
-    form.is_admin = user.is_admin;
     formOpen.value = true;
 }
 
@@ -339,11 +337,7 @@ function statusFor(user: AdminUser): { label: string; classes: string } {
                                     <span
                                         v-if="user.is_admin"
                                         class="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-500/20 dark:text-violet-200"
-                                        >{{
-                                            user.from_env
-                                                ? 'Admin · ADMIN_EMAILS'
-                                                : 'Admin'
-                                        }}</span
+                                        >Admin</span
                                     >
                                     <span
                                         v-for="workspace in user.workspaces.slice(
@@ -467,10 +461,9 @@ function statusFor(user: AdminUser): { label: string; classes: string } {
                         <Label for="user-password">{{
                             editing ? 'New password' : 'Password'
                         }}</Label>
-                        <Input
+                        <PasswordInput
                             id="user-password"
                             v-model="form.password"
-                            type="password"
                             :required="!editing"
                             autocomplete="new-password"
                             :placeholder="
@@ -492,31 +485,6 @@ function statusFor(user: AdminUser): { label: string; classes: string } {
                             "
                         />
                     </label>
-                    <label
-                        class="flex items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm"
-                        :class="
-                            editing?.from_env || editing?.is_you
-                                ? 'opacity-60'
-                                : ''
-                        "
-                    >
-                        <span>
-                            Platform administrator
-                            <span
-                                v-if="editing?.from_env"
-                                class="block text-xs text-muted-foreground"
-                                >Set in ADMIN_EMAILS</span
-                            >
-                        </span>
-                        <Switch
-                            :model-value="form.is_admin"
-                            :disabled="!!editing?.from_env || !!editing?.is_you"
-                            @update:model-value="
-                                form.is_admin = $event === true
-                            "
-                        />
-                    </label>
-                    <InputError :message="form.errors.is_admin" />
                     <DialogFooter>
                         <Button
                             type="button"

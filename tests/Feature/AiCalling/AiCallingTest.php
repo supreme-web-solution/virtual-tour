@@ -262,7 +262,7 @@ test('the webhook accepts a signed message once', function () {
 });
 
 test('admins can open and change the calling settings, others cannot', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
+    $admin = makeAdmin(User::factory()->create());
 
     $this->actingAs($this->owner)->get('/admin/ai-calling')->assertForbidden();
 
@@ -293,7 +293,7 @@ test('opening campaigns from a prospect page pre-selects that prospect', functio
 });
 
 test('the numbers window loads on demand and cannot share numbers until one is ready', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
+    $admin = makeAdmin(User::factory()->create());
 
     $this->actingAs($admin)->get('/admin/ai-calling')
         ->assertOk()

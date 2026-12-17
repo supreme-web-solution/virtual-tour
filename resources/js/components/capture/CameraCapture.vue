@@ -29,6 +29,8 @@ const aspect = ref(9 / 16);
 const taken = ref<Set<number>>(new Set());
 const phase = ref<'intro' | 'starting' | 'shooting' | 'sending'>('intro');
 const error = ref<string | null>(null);
+/** The camera works, but the phone gives no motion readings to aim with. */
+const noSensor = ref(false);
 const sendingFailed = ref(false);
 const holding = ref(0);
 
@@ -253,6 +255,7 @@ function send(index: number, body: FormData): void {
 
 async function start(): Promise<void> {
     error.value = null;
+    noSensor.value = false;
     phase.value = 'starting';
 
     try {
@@ -302,9 +305,11 @@ async function start(): Promise<void> {
         }
 
         if (!current.value) {
-            throw new Error(
-                'This phone is not sharing its motion sensor, so it cannot shoot a 360° photo. In Chrome, allow Motion sensors under Settings, Site settings. If it still fails, the phone may not have a gyroscope: try another phone, or upload a photo from a 360° camera.',
-            );
+            release();
+            phase.value = 'intro';
+            noSensor.value = true;
+
+            return;
         }
 
         phase.value = 'shooting';
@@ -456,6 +461,30 @@ onBeforeUnmount(() => {
                             and floor. Avoid mirrors.
                         </li>
                     </ul>
+                    <div
+                        v-if="noSensor"
+                        class="max-w-sm rounded-xl bg-white/10 p-4 text-left text-sm text-white"
+                        role="status"
+                    >
+                        <p class="font-semibold">
+                            This phone can't guide a 360° shot
+                        </p>
+                        <p class="mt-1 text-white/70">
+                            It isn't giving the motion readings we need. Try one
+                            of these:
+                        </p>
+                        <ul class="mt-2 list-disc space-y-1 pl-4">
+                            <li>Open this page on another phone.</li>
+                            <li>
+                                In Chrome, allow Motion sensors under Settings,
+                                Site settings, then try again.
+                            </li>
+                            <li>
+                                Use a 360° camera and upload the photo to your
+                                media library.
+                            </li>
+                        </ul>
+                    </div>
                     <Button @click="start">Start camera</Button>
                 </template>
                 <template v-else-if="phase === 'starting'">

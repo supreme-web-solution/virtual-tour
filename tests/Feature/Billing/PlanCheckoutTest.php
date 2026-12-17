@@ -343,7 +343,7 @@ test('PayPal keys start a PayPal subscription in the right mode', function () {
 test('the admin can switch checkout on and test the keys', function () {
     config(['plans.checkout.enabled' => false, 'services.plan_payments.stripe.secret_key' => null]);
     $admin = User::factory()->withWorkspace()->create();
-    $admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($admin);
     $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()]);
 
     $this->put(route('admin.settings.update', 'plan_payments'), ['plan_checkout' => true, 'plan_stripe_key' => 'sk_test_platform123'])

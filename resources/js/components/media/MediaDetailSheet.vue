@@ -2,6 +2,7 @@
 import { Link, useForm } from '@inertiajs/vue3';
 import {
     AlertTriangle,
+    Download,
     ExternalLink,
     Loader2,
     Sparkles,
@@ -58,6 +59,11 @@ watch(
         form.reset();
     },
     { immediate: true },
+);
+
+/** Cloudinary sends the original as a file when asked for an attachment. */
+const downloadUrl = computed(() =>
+    props.asset?.secure_url.replace('/upload/', '/upload/fl_attachment/'),
 );
 
 const typeOptions = computed(() => {
@@ -168,6 +174,17 @@ function destroy(): void {
                             </li>
                         </ul>
                     </div>
+
+                    <Button as-child variant="outline" class="w-full">
+                        <a :href="downloadUrl" download>
+                            <Download />
+                            {{
+                                asset.asset_type === 'panorama'
+                                    ? 'Download 360° image'
+                                    : 'Download'
+                            }}
+                        </a>
+                    </Button>
 
                     <Button
                         v-if="asset.asset_type === 'photo' && asset.can.update"

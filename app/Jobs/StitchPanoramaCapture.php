@@ -6,6 +6,7 @@ use App\Models\PanoramaCapture;
 use App\Services\Capture\CaptureHasGaps;
 use App\Services\Capture\PanoramaStitcher;
 use App\Services\Media\MediaLibraryService;
+use App\Services\StreetView\PanoramaXmp;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
@@ -29,7 +30,7 @@ class StitchPanoramaCapture implements ShouldQueue
         $this->onQueue('video-rendering');
     }
 
-    public function handle(PanoramaStitcher $stitcher, MediaLibraryService $library): void
+    public function handle(PanoramaStitcher $stitcher, MediaLibraryService $library, PanoramaXmp $xmp): void
     {
         if ($this->capture->status !== PanoramaCapture::STITCHING) {
             return;
@@ -42,10 +43,24 @@ class StitchPanoramaCapture implements ShouldQueue
 
             return;
         }
+
+        $this->tagAs360($path, $xmp);
         $asset = $library->registerCapture($this->capture, $path);
 
         $this->capture->forceFill(['status' => PanoramaCapture::COMPLETED, 'media_asset_id' => $asset->id, 'error' => null])->save();
         Storage::disk('local')->deleteDirectory($this->capture->folder());
+    }
+
+    /**
+     * Without this tag other apps and sites show the file as a flat wide picture.
+     */
+    protected function tagAs360(string $path, PanoramaXmp $xmp): void
+    {
+        $size = is_file($path) ? getimagesize($path) : false;
+
+        if ($size !== false && $size[2] === IMAGETYPE_JPEG) {
+            file_put_contents($path, $xmp->embed((string) file_get_contents($path), $size[0], $size[1]));
+        }
     }
 
     public function failed(?Throwable $exception): void

@@ -5,7 +5,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->admin = User::factory()->withWorkspace()->create();
-    $this->admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($this->admin);
 
     $this->member = User::factory()->withWorkspace()->create();
 });
@@ -51,21 +51,16 @@ test('an admin can edit a user and keep the password when left blank', function 
         'name' => 'Renamed',
         'email' => $this->member->email,
         'password' => '',
-        'is_admin' => true,
     ])->assertRedirect();
 
     $this->member->refresh();
 
     expect($this->member->name)->toBe('Renamed')
-        ->and($this->member->password)->toBe($hash)
-        ->and($this->member->is_admin)->toBeTrue();
+        ->and($this->member->password)->toBe($hash);
 });
 
-test('admins cannot remove their own access or listed admins', function () {
-    $this->actingAs($this->admin)->patch(route('admin.users.update', $this->admin), ['is_admin' => false])
-        ->assertSessionHasErrors('is_admin');
-
-    config(['app.admin_emails' => $this->member->email]);
+test('listed admins cannot be suspended or deleted', function () {
+    makeAdmin($this->member);
 
     $this->actingAs($this->admin)->patch(route('admin.users.suspension', $this->member), ['suspended' => true])
         ->assertSessionHasErrors('suspended');

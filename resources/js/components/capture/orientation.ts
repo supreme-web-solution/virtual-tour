@@ -109,8 +109,8 @@ export function captureTargets(): Target[] {
 
     return [
         ...ring(12, 0),
-        ...ring(8, 40),
-        ...ring(8, -40),
+        ...ring(10, 45),
+        ...ring(10, -45),
         { yaw: 0, pitch: 90 },
         { yaw: 0, pitch: -90 },
     ];

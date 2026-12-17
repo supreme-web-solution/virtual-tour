@@ -53,7 +53,7 @@ test('unpublished and private tours cannot be reported', function () {
 test('platform admins can review and resolve reports; others cannot', function () {
     $report = TourReport::factory()->create(['virtual_tour_id' => $this->tour->id, 'reason' => 'gambling']);
     $admin = User::factory()->create();
-    $admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($admin);
 
     $this->actingAs($this->owner)->get(route('admin.reports.index'))->assertForbidden();
 

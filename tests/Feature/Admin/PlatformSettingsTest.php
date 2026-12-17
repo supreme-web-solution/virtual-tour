@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     config(['services.openai.api_key' => null, 'ai.operations.proposal.credits' => 2]);
     $this->admin = User::factory()->withWorkspace()->create();
-    $this->admin->forceFill(['is_admin' => true])->save();
+    makeAdmin($this->admin);
     $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => time()]);
 });
 

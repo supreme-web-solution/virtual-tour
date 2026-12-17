@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +48,12 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/** Platform administrators are whoever ADMIN_EMAILS names. */
+function makeAdmin(User $user): User
+{
+    config(['app.admin_emails' => ltrim(config('app.admin_emails').','.$user->email, ',')]);
+
+    return $user;
 }

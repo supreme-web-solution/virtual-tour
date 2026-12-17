@@ -39,9 +39,7 @@ class UserController extends Controller
             ->when($status === 'active', fn ($query) => $query->whereNull('suspended_at'))
             ->when($status === 'suspended', fn ($query) => $query->whereNotNull('suspended_at'))
             ->when($status === 'unverified', fn ($query) => $query->whereNull('email_verified_at'))
-            ->when($status === 'admins', fn ($query) => $query->where(fn ($query) => $query
-                ->where('is_admin', true)
-                ->orWhereIn('email', $listedAdmins)))
+            ->when($status === 'admins', fn ($query) => $query->whereIn('email', $listedAdmins))
             ->with(['workspaces' => fn ($query) => $query->with('currentSubscription.plan')])
             ->withCount('workspaces')
             ->latest('id')
@@ -71,7 +69,6 @@ class UserController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
             'password' => ['required', 'string', Password::default()],
             'verified' => ['sometimes', 'boolean'],
-            'is_admin' => ['sometimes', 'boolean'],
         ]);
 
         $user = DB::transaction(function () use ($data, $workspaces): User {
@@ -83,7 +80,6 @@ class UserController extends Controller
 
             $user->forceFill([
                 'email_verified_at' => ($data['verified'] ?? true) ? now() : null,
-                'is_admin' => (bool) ($data['is_admin'] ?? false),
             ])->save();
 
             $workspaces->handle($user);
@@ -101,7 +97,7 @@ class UserController extends Controller
     }
 
     /**
-     * Edit details, reset the password, verify the email, or change admin access.
+     * Edit details, reset the password or verify the email.
      */
     public function update(Request $request, User $user, ActivityLogger $activity): RedirectResponse
     {
@@ -110,21 +106,10 @@ class UserController extends Controller
             'email' => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
             'password' => ['sometimes', 'nullable', 'string', Password::default()],
             'verified' => ['sometimes', 'boolean'],
-            'is_admin' => ['sometimes', 'boolean'],
         ]);
 
         /** @var User $admin */
         $admin = $request->user();
-
-        if (array_key_exists('is_admin', $data)) {
-            if ($user->is($admin) && ! $data['is_admin']) {
-                throw ValidationException::withMessages(['is_admin' => __('You cannot remove your own admin access.')]);
-            }
-
-            if (! $data['is_admin'] && $user->isListedAdmin()) {
-                throw ValidationException::withMessages(['is_admin' => __('This account is an administrator through the ADMIN_EMAILS setting. Remove it there.')]);
-            }
-        }
 
         if (isset($data['email']) && $data['email'] !== $user->email && $user->isListedAdmin()) {
             throw ValidationException::withMessages(['email' => __('This email is listed in ADMIN_EMAILS. Update that setting first.')]);
@@ -152,21 +137,10 @@ class UserController extends Controller
                 : null;
         }
 
-        $adminChange = array_key_exists('is_admin', $data) && (bool) $data['is_admin'] !== (bool) $user->getRawOriginal('is_admin');
-
-        if (array_key_exists('is_admin', $data)) {
-            $changes['is_admin'] = (bool) $data['is_admin'];
-        }
-
         $user->forceFill($changes)->save();
 
-        if ($adminChange) {
-            $activity->log(null, $admin, $data['is_admin'] ? 'admin.granted' : 'admin.revoked', ($data['is_admin'] ? 'Granted' : 'Revoked')." admin access for {$user->email}", $user);
-            Inertia::flash('toast', ['type' => 'success', 'message' => $data['is_admin'] ? __(':email is now an administrator.', ['email' => $user->email]) : __(':email is no longer an administrator.', ['email' => $user->email])]);
-        } else {
-            $activity->log(null, $admin, 'admin.user_updated', "Updated account for {$user->email}", $user);
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('Account updated.')]);
-        }
+        $activity->log(null, $admin, 'admin.user_updated', "Updated account for {$user->email}", $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Account updated.')]);
 
         return back();
     }
@@ -237,7 +211,6 @@ class UserController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'is_admin' => $user->is_admin,
-            'from_env' => $user->isListedAdmin(),
             'suspended' => $user->suspended_at !== null,
             'verified' => $user->email_verified_at !== null,
             'two_factor' => $user->two_factor_confirmed_at !== null,
