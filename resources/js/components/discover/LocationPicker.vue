@@ -16,6 +16,8 @@ const props = defineProps<{
     recent: string[];
     /** A distance search has its own centre point instead of a neighborhood. */
     hideArea?: boolean;
+    /** Only American places are offered, so no country is asked for. */
+    usOnly?: boolean;
 }>();
 
 const location = defineModel<string>({ required: true });
@@ -101,7 +103,7 @@ const field =
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
-            <div class="grid gap-1.5 text-sm font-medium">
+            <div v-if="!usOnly" class="grid gap-1.5 text-sm font-medium">
                 Country
                 <NativeSelect
                     :model-value="place.country"

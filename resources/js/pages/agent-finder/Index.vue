@@ -12,8 +12,8 @@ import {
     UserSearch,
 } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
+import AgentSearchDialog from '@/components/agent-finder/AgentSearchDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
-import NativeSelect from '@/components/NativeSelect.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { timeAgo } from '@/lib/format';
@@ -65,36 +65,33 @@ const props = defineProps<{
     canEdit: boolean;
 }>();
 
-const location = ref(
-    props.selected?.criteria.location ?? props.defaults.location,
-);
-const maxResults = ref(String(props.selected?.criteria.max_results ?? 50));
-const contact = ref(props.selected?.criteria.contact ?? 'email');
-const searching = ref(false);
-const errors = ref<Record<string, string>>({});
-
 const remaining = computed(() =>
     props.allowance.limit === null
         ? null
         : Math.max(0, props.allowance.limit - props.allowance.used),
 );
 
-function search(): void {
+const searching = ref(false);
+const initial = ref({ location: '', max_results: 50, contact: 'email' });
+
+function newSearch(criteria: Partial<typeof initial.value> = {}): void {
+    // One search at a time: the next can start once this one finishes.
+    if (pending.value) {
+        return;
+    }
+
+    initial.value = {
+        location: props.defaults.location,
+        max_results: 50,
+        contact: 'email',
+        ...criteria,
+    };
     searching.value = true;
-    router.post(
-        agentFinder.store.url(),
-        {
-            location: location.value,
-            max_results: Number(maxResults.value),
-            contact: contact.value,
-        },
-        {
-            onError: (bag) => (errors.value = bag),
-            onSuccess: () => (errors.value = {}),
-            onFinish: () => (searching.value = false),
-        },
-    );
 }
+
+const recentLocations = computed(() =>
+    [...new Set(props.searches.map((item) => item.where))].slice(0, 4),
+);
 
 const pending = computed(() =>
     props.searches.some((item) => ['queued', 'running'].includes(item.status)),
@@ -169,10 +166,26 @@ function remove(id: string): void {
             tone="sky"
             description="Find real estate agents in a city, with their brokerage and contact details, to pitch virtual tours to."
         >
-            <p v-if="remaining !== null" class="text-sm text-muted-foreground">
-                {{ remaining }} of {{ allowance.limit }} searches left this
-                month
-            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <p
+                    v-if="remaining !== null"
+                    class="text-sm text-muted-foreground"
+                >
+                    <span class="font-medium text-foreground">{{
+                        remaining
+                    }}</span>
+                    of {{ allowance.limit }} searches left this month
+                </p>
+                <Button
+                    v-if="canEdit && available"
+                    :disabled="pending"
+                    @click="newSearch()"
+                >
+                    <Loader2 v-if="pending" class="animate-spin" />
+                    <Search v-else />
+                    {{ pending ? 'Searching…' : 'New search' }}
+                </Button>
+            </div>
         </PageHeader>
 
         <EmptyState
@@ -183,57 +196,6 @@ function remove(id: string): void {
         />
 
         <template v-else>
-            <form
-                v-if="canEdit"
-                class="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-[1fr_9rem_12rem_auto] sm:items-end"
-                @submit.prevent="search"
-            >
-                <label class="grid gap-1.5 text-sm font-medium">
-                    City or ZIP code
-                    <input
-                        v-model="location"
-                        required
-                        maxlength="160"
-                        placeholder="For example, Austin, TX"
-                        class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    />
-                    <span v-if="errors.location" class="text-xs text-red-500">{{
-                        errors.location
-                    }}</span>
-                </label>
-                <div class="grid gap-1.5 text-sm font-medium">
-                    How many
-                    <NativeSelect
-                        v-model="maxResults"
-                        :options="[
-                            { value: '20', label: '20 agents' },
-                            { value: '50', label: '50 agents' },
-                            { value: '100', label: '100 agents' },
-                        ]"
-                    />
-                </div>
-                <div class="grid gap-1.5 text-sm font-medium">
-                    Keep agents with
-                    <NativeSelect
-                        v-model="contact"
-                        :options="[
-                            { value: 'email', label: 'An email address' },
-                            { value: 'phone', label: 'A phone number' },
-                            { value: 'any', label: 'Any contact details' },
-                        ]"
-                    />
-                </div>
-                <Button type="submit" :disabled="searching || pending">
-                    <Loader2 v-if="searching || pending" class="animate-spin" />
-                    <Search v-else /> Find agents
-                </Button>
-                <span
-                    v-if="errors.limit || errors.entitlement"
-                    class="text-xs text-red-500 sm:col-span-4"
-                    >{{ errors.limit ?? errors.entitlement }}</span
-                >
-            </form>
-
             <div v-if="searches.length" class="flex flex-wrap gap-2 text-sm">
                 <div
                     v-for="item in searches.slice(0, 8)"
@@ -294,7 +256,14 @@ function remove(id: string): void {
                     :icon="UserSearch"
                     title="No agents matched"
                     description="Try a bigger city or choose any contact details."
-                />
+                >
+                    <Button
+                        v-if="canEdit"
+                        :disabled="pending"
+                        @click="newSearch(selected.criteria)"
+                        ><Search /> Change and search again</Button
+                    >
+                </EmptyState>
 
                 <template v-else>
                     <div
@@ -460,9 +429,21 @@ function remove(id: string): void {
             <EmptyState
                 v-else
                 :icon="UserSearch"
-                title="No searches yet"
-                description="Enter a city to see the agents who work there."
-            />
+                title="Find your next clients"
+                description="Pick a US city. We bring back the agents who work there, with their brokerage, email and phone."
+            >
+                <Button v-if="canEdit" size="lg" @click="newSearch()"
+                    ><Search /> Start your first search</Button
+                >
+            </EmptyState>
         </template>
+
+        <AgentSearchDialog
+            v-model:open="searching"
+            :initial="initial"
+            :recent-locations="recentLocations"
+            :remaining="remaining"
+            :available="available"
+        />
     </div>
 </template>
