@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, router, usePoll } from '@inertiajs/vue3';
-import { AlertCircle, Camera, Loader2, Trash2 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import {
+    AlertCircle,
+    Camera,
+    Check,
+    Copy,
+    Loader2,
+    Smartphone,
+    Trash2,
+} from '@lucide/vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import CameraCapture from '@/components/capture/CameraCapture.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -27,6 +35,23 @@ const props = defineProps<{
 
 const name = ref('');
 const shooting = ref(false);
+/** Computers have no motion sensor to aim with; null until the page loads. */
+const onPhone = ref<boolean | null>(null);
+const pageUrl = ref('');
+const copied = ref(false);
+
+onMounted(() => {
+    onPhone.value =
+        window.matchMedia('(pointer: coarse)').matches &&
+        'DeviceOrientationEvent' in window;
+    pageUrl.value = window.location.href;
+});
+
+async function copyLink(): Promise<void> {
+    await navigator.clipboard?.writeText(pageUrl.value);
+    copied.value = true;
+    setTimeout(() => (copied.value = false), 2000);
+}
 
 const pending = computed(() =>
     props.captures.some((item) => item.status === 'stitching'),
@@ -67,7 +92,38 @@ async function remove(capture: Capture): Promise<void> {
             description="Shoot a real 360° photo of a room with your phone. No 360° camera needed."
         />
 
+        <div
+            v-if="onPhone === false"
+            class="flex max-w-xl flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
+        >
+            <p class="flex items-center gap-2 font-medium">
+                <Smartphone class="size-5 text-sky-500" /> Open this page on
+                your phone
+            </p>
+            <p class="text-sm text-muted-foreground">
+                A 360° photo is shot by turning a phone around in the room, so
+                it needs the phone's camera and motion sensor. A computer can't
+                do it. Sign in on your phone, open the 360° camera from the
+                menu, or send yourself this link.
+            </p>
+            <div class="flex items-center gap-2">
+                <code
+                    class="min-w-0 flex-1 truncate rounded-lg bg-muted px-3 py-2 text-xs"
+                    >{{ pageUrl }}</code
+                >
+                <Button type="button" variant="outline" @click="copyLink">
+                    <Check v-if="copied" /><Copy v-else />
+                    {{ copied ? 'Copied' : 'Copy link' }}
+                </Button>
+            </div>
+            <p class="text-xs text-muted-foreground">
+                Already have a 360° camera? Upload its photo to your media
+                library instead.
+            </p>
+        </div>
+
         <form
+            v-else-if="onPhone"
             class="flex max-w-xl flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-xs"
             @submit.prevent="shooting = true"
         >
