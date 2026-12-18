@@ -22,6 +22,7 @@ import {
     FileSignature,
     FolderKanban,
     Radar,
+    UserSearch,
     Receipt,
     Target,
     UserCheck,
@@ -65,6 +66,7 @@ import videos from '@/routes/videos';
 import website from '@/routes/website';
 import clients from '@/routes/clients';
 import packages from '@/routes/packages';
+import agentFinder from '@/routes/agent-finder';
 import discover from '@/routes/discover';
 import projects from '@/routes/projects';
 import proposals from '@/routes/proposals';
@@ -99,6 +101,7 @@ const createNavItems = computed<NavItem[]>(() => [
 // Prospects.
 const findNavItems = computed<NavItem[]>(() => [
     { title: 'Find businesses', href: discover.index(), icon: Radar },
+    { title: 'Agent finder', href: agentFinder.index(), icon: UserSearch },
     { title: 'Prospects', href: prospects.index(), icon: Target },
     ...(page.props.workspace?.ai_calling
         ? [{ title: 'AI calling', href: aiCalling.index(), icon: PhoneCall }]

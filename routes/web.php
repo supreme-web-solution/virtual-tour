@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgencySiteController;
+use App\Http\Controllers\AgentFinderController;
 use App\Http\Controllers\AI\AiStudioController;
 use App\Http\Controllers\AI\GenerationController;
 use App\Http\Controllers\AI\PhotoAnalysisController;
@@ -108,6 +109,10 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::post('discover/{search}/add', [DiscoveryController::class, 'add'])->name('discover.add');
     Route::delete('discover', [DiscoveryController::class, 'clear'])->name('discover.clear');
     Route::delete('discover/{search}', [DiscoveryController::class, 'destroy'])->name('discover.destroy');
+    Route::get('agent-finder', [AgentFinderController::class, 'index'])->name('agent-finder.index');
+    Route::post('agent-finder', [AgentFinderController::class, 'store'])->middleware('throttle:10,1')->name('agent-finder.store');
+    Route::post('agent-finder/{search}/add', [AgentFinderController::class, 'add'])->name('agent-finder.add');
+    Route::delete('agent-finder/{search}', [AgentFinderController::class, 'destroy'])->name('agent-finder.destroy');
     Route::prefix('ai-calling')->name('ai-calling.')->middleware('ai-calling')->group(function () {
         Route::get('/', [AiCallingOverviewController::class, 'index'])->name('index');
         Route::post('kill-switch', [AiCallingOverviewController::class, 'toggleKillSwitch'])->name('kill-switch');
