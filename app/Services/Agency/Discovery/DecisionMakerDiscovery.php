@@ -26,7 +26,8 @@ class DecisionMakerDiscovery
 {
     public const PROVIDER = 'mindcase-people';
 
-    public const RESULT_SIZES = [20, 50];
+    /** Few businesses have a listed owner or manager, so a bigger search gains little. */
+    public const RESULT_SIZES = [20];
 
     public const PEOPLE_PER_COMPANY = [1, 3, 5];
 

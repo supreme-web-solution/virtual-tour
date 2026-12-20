@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { Loader2, Search } from '@lucide/vue';
+import { Info, Loader2, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import BusinessTypePicker from '@/components/discover/BusinessTypePicker.vue';
 import { BUSINESS_TYPES } from '@/components/discover/businessTypes';
@@ -46,17 +46,12 @@ watch(
             what.value = [...props.initial.terms];
             form.clearErrors();
             form.location = props.initial.location;
-            form.max_results = String(props.initial.max_results);
             form.people_per_company = String(props.initial.people_per_company);
         }
     },
     { immediate: true },
 );
 
-const sizeOptions = [
-    { value: '20', label: '20 businesses' },
-    { value: '50', label: '50 businesses' },
-];
 const peopleOptions = [
     { value: '1', label: 'The top person' },
     { value: '3', label: 'Up to 3 people' },
@@ -128,30 +123,32 @@ function submit(): void {
                     </section>
 
                     <section class="space-y-3">
-                        <h3 class="text-sm font-semibold">3. How many?</h3>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div class="grid gap-1.5 text-sm font-medium">
-                                Businesses to look at
-                                <NativeSelect
-                                    v-model="form.max_results"
-                                    :options="sizeOptions"
-                                    aria-label="Businesses"
-                                />
-                            </div>
-                            <div class="grid gap-1.5 text-sm font-medium">
-                                People per business
-                                <NativeSelect
-                                    v-model="form.people_per_company"
-                                    :options="peopleOptions"
-                                    aria-label="People per business"
-                                />
-                            </div>
+                        <h3 class="text-sm font-semibold">
+                            3. How many people?
+                        </h3>
+                        <div
+                            class="grid gap-1.5 text-sm font-medium sm:max-w-xs"
+                        >
+                            People per business
+                            <NativeSelect
+                                v-model="form.people_per_company"
+                                :options="peopleOptions"
+                                aria-label="People per business"
+                            />
                         </div>
-                        <p class="text-xs text-muted-foreground">
-                            Only businesses with a website are searched, since
-                            that is how we find their people. The most senior
-                            people come first. Small shops may have none listed.
-                        </p>
+                        <div
+                            class="flex gap-2.5 rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-xs text-muted-foreground"
+                        >
+                            <Info class="mt-0.5 size-4 shrink-0 text-sky-500" />
+                            <p>
+                                We look at up to 20 businesses, and you may get
+                                fewer back. Only businesses with a website and a
+                                listed owner or manager are kept. We never make
+                                up emails or contact details: everything shown
+                                comes from public profiles and business
+                                websites.
+                            </p>
+                        </div>
                         <InputError
                             :message="
                                 form.errors.max_results ||

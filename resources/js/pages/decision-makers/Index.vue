@@ -489,6 +489,9 @@ function remove(id: string): void {
                     </div>
 
                     <p class="max-w-3xl text-xs text-muted-foreground">
+                        Up to 20 businesses are searched and fewer are shown:
+                        only those with a website and a listed owner or manager
+                        are kept. We never make up emails or contact details.
                         People are listed from their public profiles, with their
                         title and a link, not an email address. When you add a
                         business, its decision makers go in the notes. Use the
