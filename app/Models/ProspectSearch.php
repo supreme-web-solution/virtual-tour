@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $category
  * @property string|null $keyword
  * @property string $location
- * @property array{max_results?: int, min_rating?: float|null, min_reviews?: int|null, website?: string, contact?: string, terms?: list<array{keyword: string, category: string|null}>, step?: int, radius_miles?: int, near?: string|null, centre?: array{lat: float, lng: float}}|null $filters
+ * @property array{max_results?: int, min_rating?: float|null, min_reviews?: int|null, website?: string, contact?: string, stage?: string, people_per_company?: int, terms?: list<array{keyword: string, category: string|null}>, step?: int, radius_miles?: int, near?: string|null, centre?: array{lat: float, lng: float}}|null $filters
  * @property string $provider
  * @property string|null $provider_job_id
  * @property string $status

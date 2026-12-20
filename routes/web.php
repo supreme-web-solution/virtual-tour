@@ -25,6 +25,7 @@ use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CrmActivityController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DecisionMakerController;
 use App\Http\Controllers\DiscoveryController;
 use App\Http\Controllers\GoogleConnectionController;
 use App\Http\Controllers\InvitationController;
@@ -109,6 +110,10 @@ Route::middleware(['auth', 'verified', 'workspace', 'onboarded'])->group(functio
     Route::post('discover/{search}/add', [DiscoveryController::class, 'add'])->name('discover.add');
     Route::delete('discover', [DiscoveryController::class, 'clear'])->name('discover.clear');
     Route::delete('discover/{search}', [DiscoveryController::class, 'destroy'])->name('discover.destroy');
+    Route::get('decision-makers', [DecisionMakerController::class, 'index'])->name('decision-makers.index');
+    Route::post('decision-makers', [DecisionMakerController::class, 'store'])->middleware('throttle:10,1')->name('decision-makers.store');
+    Route::post('decision-makers/{search}/add', [DecisionMakerController::class, 'add'])->name('decision-makers.add');
+    Route::delete('decision-makers/{search}', [DecisionMakerController::class, 'destroy'])->name('decision-makers.destroy');
     Route::get('agent-finder', [AgentFinderController::class, 'index'])->name('agent-finder.index');
     Route::post('agent-finder', [AgentFinderController::class, 'store'])->middleware('throttle:10,1')->name('agent-finder.store');
     Route::post('agent-finder/{search}/add', [AgentFinderController::class, 'add'])->name('agent-finder.add');

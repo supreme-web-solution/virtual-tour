@@ -7,6 +7,7 @@ use App\Enums\Entitlement;
 use App\Http\Controllers\Concerns\ResolvesCurrentWorkspace;
 use App\Models\ProspectSearch;
 use App\Services\Agency\Discovery\AgentDiscovery;
+use App\Services\Agency\Discovery\DecisionMakerDiscovery;
 use App\Services\Agency\Discovery\ProspectDiscovery;
 use App\Services\Billing\EntitlementService;
 use Illuminate\Http\RedirectResponse;
@@ -30,14 +31,14 @@ class DiscoveryController extends Controller
         [, $workspace, $role] = $this->workspaceContext($request);
 
         $searches = ProspectSearch::where('workspace_id', $workspace->id)
-            ->where('provider', '!=', AgentDiscovery::PROVIDER)
+            ->whereNotIn('provider', [AgentDiscovery::PROVIDER, DecisionMakerDiscovery::PROVIDER])
             ->with('user:id,name')
             ->latest('id')
             ->limit(20)
             ->get();
 
         $selected = $request->filled('search')
-            ? $searches->firstWhere('ulid', $request->string('search')->toString()) ?? ProspectSearch::where('workspace_id', $workspace->id)->where('provider', '!=', AgentDiscovery::PROVIDER)->where('ulid', $request->string('search')->toString())->first()
+            ? $searches->firstWhere('ulid', $request->string('search')->toString()) ?? ProspectSearch::where('workspace_id', $workspace->id)->whereNotIn('provider', [AgentDiscovery::PROVIDER, DecisionMakerDiscovery::PROVIDER])->where('ulid', $request->string('search')->toString())->first()
             : $searches->first();
 
         return Inertia::render('discover/Index', [
@@ -159,7 +160,7 @@ class DiscoveryController extends Controller
         [, $workspace] = $this->workspaceContext($request, 'edit');
 
         $count = ProspectSearch::where('workspace_id', $workspace->id)
-            ->where('provider', '!=', AgentDiscovery::PROVIDER)
+            ->whereNotIn('provider', [AgentDiscovery::PROVIDER, DecisionMakerDiscovery::PROVIDER])
             ->whereNotIn('status', ['queued', 'running'])
             ->delete();
 

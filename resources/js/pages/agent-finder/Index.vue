@@ -15,7 +15,9 @@ import { computed, onMounted, ref, watch } from 'vue';
 import AgentSearchDialog from '@/components/agent-finder/AgentSearchDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import ProgressBorder from '@/components/ProgressBorder.vue';
 import { Button } from '@/components/ui/button';
+import WorkingState from '@/components/WorkingState.vue';
 import { timeAgo } from '@/lib/format';
 import agentFinder from '@/routes/agent-finder';
 import prospectRoutes from '@/routes/prospects';
@@ -176,15 +178,17 @@ function remove(id: string): void {
                     }}</span>
                     of {{ allowance.limit }} searches left this month
                 </p>
-                <Button
+                <ProgressBorder
                     v-if="canEdit && available"
-                    :disabled="pending"
-                    @click="newSearch()"
+                    :active="pending"
+                    class="rounded-md"
                 >
-                    <Loader2 v-if="pending" class="animate-spin" />
-                    <Search v-else />
-                    {{ pending ? 'Searching…' : 'New search' }}
-                </Button>
+                    <Button :disabled="pending" @click="newSearch()">
+                        <Loader2 v-if="pending" class="animate-spin" />
+                        <Search v-else />
+                        {{ pending ? 'Searching…' : 'New search' }}
+                    </Button>
+                </ProgressBorder>
             </div>
         </PageHeader>
 
@@ -233,14 +237,20 @@ function remove(id: string): void {
             </div>
 
             <template v-if="selected">
-                <div
+                <WorkingState
                     v-if="['queued', 'running'].includes(selected.status)"
-                    class="flex items-center gap-3 rounded-xl border bg-card p-6 text-sm text-muted-foreground"
-                >
-                    <Loader2 class="size-5 animate-spin text-sky-500" />
-                    Looking up agents in {{ selected.where }}. This can take a
-                    minute.
-                </div>
+                    :key="selected.id"
+                    :icon="UserSearch"
+                    :title="`Looking for agents in ${selected.where}`"
+                    :steps="[
+                        'Opening the agent directory…',
+                        'Collecting agents in the area…',
+                        'Reading brokerages and sales…',
+                        'Picking up emails and phone numbers…',
+                        'Still going. Larger searches take a minute or two.',
+                    ]"
+                    hint="You can leave this page. The results will be waiting under your recent searches."
+                />
 
                 <EmptyState
                     v-else-if="selected.status === 'failed'"
