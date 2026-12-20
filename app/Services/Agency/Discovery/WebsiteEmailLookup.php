@@ -2,6 +2,7 @@
 
 namespace App\Services\Agency\Discovery;
 
+use App\Services\Platform\ProviderHealth;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -110,6 +111,10 @@ class WebsiteEmailLookup
                 ->json();
 
             $payload = is_array($next) ? $next : [];
+        }
+
+        if (($payload['status'] ?? null) === 'rejected_balance') {
+            app(ProviderHealth::class)->report('mindcase', 402, 'rejected_balance', 'Email lookup');
         }
 
         if (($payload['status'] ?? null) !== 'completed') {

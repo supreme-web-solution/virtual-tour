@@ -20,7 +20,7 @@ class ConnectionTester
     public function __construct(protected PlatformSettings $settings) {}
 
     /**
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string, state: string}
      */
     public function test(string $group): array
     {
@@ -52,14 +52,14 @@ class ConnectionTester
                 default => $this->result(false, __('This one cannot be tested.')),
             };
         } catch (ConnectionException) {
-            return $this->result(false, __('Could not reach the service. Try again in a moment.'));
+            return $this->result(false, __('Could not reach the service. Try again in a moment.'), 'unreachable');
         }
     }
 
     /**
      * Each saved provider is asked whether its keys work; nothing is charged or created.
      *
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string, state: string}
      */
     protected function planPayments(): array
     {
@@ -89,7 +89,7 @@ class ConnectionTester
     }
 
     /**
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string, state: string}
      */
     protected function resend(): array
     {
@@ -117,24 +117,24 @@ class ConnectionTester
     }
 
     /**
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string, state: string}
      */
     protected function check(Response $response, bool $notFoundIsFine = false): array
     {
         return match (true) {
             $response->successful(), $notFoundIsFine && $response->status() === 404 => $this->result(true, __('Connected. The key was accepted.')),
-            in_array($response->status(), [401, 403], true) => $this->result(false, __('The key was rejected. Check it was copied in full and is still active.')),
-            $response->status() === 429 => $this->result(false, __('The service says too many requests, or your account is out of funds.')),
+            in_array($response->status(), [401, 403], true) => $this->result(false, __('The key was rejected. Check it was copied in full and is still active.'), 'rejected'),
+            $response->status() === 429 => $this->result(false, __('The service says too many requests, or your account is out of funds.'), 'limit'),
             default => $this->result(false, __('The service replied with an error (:status). Try again in a moment.', ['status' => $response->status()])),
         };
     }
 
     /**
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string, state: string}
      */
-    protected function result(bool $ok, string $message): array
+    protected function result(bool $ok, string $message, ?string $state = null): array
     {
-        return ['ok' => $ok, 'message' => $message];
+        return ['ok' => $ok, 'message' => $message, 'state' => $state ?? ($ok ? 'ok' : 'error')];
     }
 
     protected function http(): PendingRequest

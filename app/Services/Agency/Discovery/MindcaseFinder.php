@@ -3,6 +3,7 @@
 namespace App\Services\Agency\Discovery;
 
 use App\Contracts\Agency\BusinessFinder;
+use App\Services\Platform\ProviderHealth;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -100,6 +101,10 @@ class MindcaseFinder implements BusinessFinder
             }
 
             return new FinderResult(FinderResult::COMPLETED, $jobId, array_values($businesses));
+        }
+
+        if ($status === 'rejected_balance') {
+            app(ProviderHealth::class)->report('mindcase', 402, 'rejected_balance', 'Find businesses');
         }
 
         if (in_array($status, ['failed', 'cancelled', 'rejected_balance'], true)) {

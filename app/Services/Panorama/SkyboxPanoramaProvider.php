@@ -4,6 +4,7 @@ namespace App\Services\Panorama;
 
 use App\Contracts\Panorama\PanoramaGenerationProvider;
 use App\Exceptions\ProviderException;
+use App\Services\Platform\ProviderHealth;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -227,6 +228,8 @@ class SkyboxPanoramaProvider implements PanoramaGenerationProvider
 
         $status = $refused ? (int) ($response->json('error_code') ?? 400) : $response->status();
         $detail = (string) ($response->json('error') ?? $response->json('message') ?? $response->json('response') ?? 'request failed');
+
+        app(ProviderHealth::class)->report('skybox', $status, $detail, '360° generation');
 
         throw new ProviderException(
             match (true) {

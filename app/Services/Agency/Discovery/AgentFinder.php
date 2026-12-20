@@ -2,6 +2,7 @@
 
 namespace App\Services\Agency\Discovery;
 
+use App\Services\Platform\ProviderHealth;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -87,6 +88,10 @@ class AgentFinder
             }
 
             return new AgentResult(AgentResult::COMPLETED, $jobId, array_values($agents));
+        }
+
+        if ($status === 'rejected_balance') {
+            app(ProviderHealth::class)->report('mindcase', 402, 'rejected_balance', 'Agent finder');
         }
 
         if (in_array($status, ['failed', 'cancelled', 'rejected_balance'], true)) {

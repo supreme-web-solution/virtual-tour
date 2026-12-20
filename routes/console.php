@@ -179,6 +179,9 @@ Artisan::command('payments:check', function (OnlinePayments $payments, PlanCheck
 
 Schedule::command('payments:check')->everyTenMinutes()->withoutOverlapping();
 
+// Keeps the Provider health page fresh, so a low balance shows before it runs out.
+Schedule::command('providers:check')->everyThirtyMinutes()->withoutOverlapping();
+
 /*
  * Safety net for credits: an AI job that was queued but never started (for
  * example the queue was reset) is cancelled after an hour and its credits go back.

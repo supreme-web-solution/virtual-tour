@@ -2,6 +2,7 @@
 
 namespace App\Services\Agency\Discovery;
 
+use App\Services\Platform\ProviderHealth;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -90,6 +91,10 @@ class PeopleFinder
             }
 
             return new PeopleResult(PeopleResult::COMPLETED, $jobId, $people);
+        }
+
+        if ($status === 'rejected_balance') {
+            app(ProviderHealth::class)->report('mindcase', 402, 'rejected_balance', 'Decision makers');
         }
 
         if (in_array($status, ['failed', 'cancelled', 'rejected_balance'], true)) {

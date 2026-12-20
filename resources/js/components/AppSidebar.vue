@@ -28,6 +28,7 @@ import {
     Target,
     UserCheck,
     Palette,
+    HeartPulse,
     Server,
     SlidersHorizontal,
     TriangleAlert,
@@ -200,6 +201,11 @@ const monitorNavItems: NavItem[] = [
         icon: Globe,
     },
     { title: 'Failed jobs', href: admin.jobs.index(), icon: TriangleAlert },
+    {
+        title: 'Provider health',
+        href: admin.providerHealth.index(),
+        icon: HeartPulse,
+    },
     { title: 'System', href: admin.system(), icon: Server },
 ];
 </script>

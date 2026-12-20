@@ -4,6 +4,7 @@ namespace App\Services\Voice\Providers;
 
 use App\Models\VoiceAgent;
 use App\Models\VoiceSetting;
+use App\Services\Platform\ProviderHealth;
 use App\Services\Voice\VoiceProviderInterface;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -239,6 +240,8 @@ class RetellVoiceProvider implements VoiceProviderInterface
     private function check(Response $response, string $what): array
     {
         if ($response->failed()) {
+            app(ProviderHealth::class)->report('retell', $response->status(), mb_substr((string) $response->body(), 0, 300), 'AI calling');
+
             throw new RuntimeException("Retell {$what} failed ({$response->status()}): ".mb_substr((string) $response->body(), 0, 300));
         }
 

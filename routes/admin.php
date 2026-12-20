@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\FailedJobController;
 use App\Http\Controllers\Admin\GenerationController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\ProviderHealthController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\SystemController;
@@ -79,6 +80,10 @@ Route::middleware(['auth', 'verified', 'can:admin'])->prefix('admin')->name('adm
     Route::post('jobs/{uuid}/retry', [FailedJobController::class, 'retry'])->name('jobs.retry');
     Route::delete('jobs/{uuid}', [FailedJobController::class, 'destroy'])->name('jobs.destroy');
     Route::delete('jobs', [FailedJobController::class, 'flush'])->name('jobs.flush');
+
+    Route::get('provider-health', [ProviderHealthController::class, 'index'])->name('provider-health.index');
+    Route::post('provider-health/check/{provider?}', [ProviderHealthController::class, 'check'])->middleware('throttle:10,1')->name('provider-health.check');
+    Route::post('provider-health/{provider}/resolve', [ProviderHealthController::class, 'resolve'])->name('provider-health.resolve');
 
     Route::get('system', SystemController::class)->name('system');
 });

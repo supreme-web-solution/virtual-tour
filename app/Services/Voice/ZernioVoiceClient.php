@@ -2,6 +2,7 @@
 
 namespace App\Services\Voice;
 
+use App\Services\Platform\ProviderHealth;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -392,6 +393,8 @@ class ZernioVoiceClient
     private function check(Response $response, string $what): array
     {
         if ($response->failed()) {
+            app(ProviderHealth::class)->report('zernio', $response->status(), mb_substr((string) $response->body(), 0, 300), 'AI calling');
+
             throw new RuntimeException("Zernio {$what} failed ({$response->status()}): ".mb_substr((string) $response->body(), 0, 300));
         }
 

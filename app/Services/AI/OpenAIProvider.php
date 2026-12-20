@@ -4,6 +4,7 @@ namespace App\Services\AI;
 
 use App\Contracts\AI\StructuredOutputProvider;
 use App\Exceptions\ProviderException;
+use App\Services\Platform\ProviderHealth;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -143,6 +144,7 @@ class OpenAIProvider implements StructuredOutputProvider
     {
         $status = $response->status();
         $message = (string) ($response->json('error.message') ?? 'OpenAI request failed.');
+        app(ProviderHealth::class)->report('openai', $status, $message, 'AI writing and photo reading');
 
         return new ProviderException(
             "OpenAI error ({$status}): {$message}",

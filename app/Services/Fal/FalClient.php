@@ -3,6 +3,7 @@
 namespace App\Services\Fal;
 
 use App\Exceptions\ProviderException;
+use App\Services\Platform\ProviderHealth;
 use App\Support\TemporaryFiles;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -126,6 +127,10 @@ class FalClient
         }
 
         $status = $response->status();
+
+        if (in_array($status, [401, 402, 403, 429], true)) {
+            app(ProviderHealth::class)->report('fal', $status, (string) ($response->json('detail') ?? 'fal.ai refused the request.'), 'Video, music and upscaling');
+        }
 
         if ($status === 401 || $status === 403) {
             throw new ProviderException('fal.ai rejected the API key. Check FAL_KEY and that your fal.ai account has credit.', status: $status);

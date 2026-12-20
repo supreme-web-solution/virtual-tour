@@ -4,6 +4,7 @@ namespace App\Services\Image;
 
 use App\Contracts\Image\ImageEnhancementProvider;
 use App\Exceptions\ProviderException;
+use App\Services\Platform\ProviderHealth;
 use App\Support\TemporaryFiles;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -68,6 +69,7 @@ class OpenAIImageProvider implements ImageEnhancementProvider
         if ($response->failed()) {
             $status = $response->status();
             $message = (string) ($response->json('error.message') ?? 'The image edit failed.');
+            app(ProviderHealth::class)->report('openai', $status, $message, 'Photo enhancing');
 
             throw new ProviderException(
                 $status === 400 && str_contains(strtolower($message), 'safety') ? 'OpenAI declined to edit this photo (safety system).' : "OpenAI image error ({$status}): {$message}",
