@@ -145,8 +145,13 @@ class BrandController extends Controller
 
         $verified = $this->domains->verify($domain);
 
+        $domain->refresh();
+        $secure = ! $this->cloudflare->enabled() || SyncCloudflareHostname::isLive($domain);
+
         Inertia::flash('toast', $verified
-            ? ['type' => 'success', 'message' => __(':host is connected. Share links now use it.', ['host' => $domain->host])]
+            ? ($secure
+                ? ['type' => 'success', 'message' => __(':host is connected. Share links now use it.', ['host' => $domain->host])]
+                : ['type' => 'info', 'message' => __('DNS for :host is verified. The secure (HTTPS) certificate is still being set up. Check again in a few minutes before opening the site.', ['host' => $domain->host])])
             : ['type' => 'error', 'message' => __('Not ready yet: :reason DNS changes can take up to an hour to appear.', ['reason' => $domain->last_error])]);
 
         return back();

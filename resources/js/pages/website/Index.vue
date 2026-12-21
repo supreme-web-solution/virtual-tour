@@ -99,6 +99,7 @@ const props = defineProps<{
         title: string;
         cover_url: string | null;
         scenes_count: number;
+        visibility: string;
     }[];
     design: {
         sections: Record<
@@ -927,8 +928,10 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                                         v-if="tourOptions.length === 0"
                                         class="rounded-md border border-dashed p-3 text-xs text-muted-foreground"
                                     >
-                                        Publish a tour as public and it will be
-                                        listed here.
+                                        Publish a tour and set it to Public or
+                                        Unlisted, and it will be listed here.
+                                        Private tours can't be shown to
+                                        visitors.
                                     </p>
                                     <label
                                         v-for="tour in tourOptions"
@@ -968,6 +971,11 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                                         <span class="min-w-0 flex-1 truncate">{{
                                             tour.title
                                         }}</span>
+                                        <span
+                                            v-if="tour.visibility !== 'public'"
+                                            class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"
+                                            >Link only</span
+                                        >
                                     </label>
                                 </div>
 

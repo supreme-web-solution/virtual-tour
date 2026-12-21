@@ -329,5 +329,5 @@ test('the gallery page lists every public tour, and the home page features the o
     $this->put(route('website.update'), $form)->assertSessionHasErrors('content.featured.tour_ids');
 
     $this->actingAs($this->owner)->get(route('website.edit'))
-        ->assertInertia(fn (Assert $page) => $page->has('tourOptions', 4));
+        ->assertInertia(fn (Assert $page) => $page->has('tourOptions', 5));
 });

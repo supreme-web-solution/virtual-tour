@@ -10,9 +10,12 @@ use App\Models\AgencyWebsite;
 use App\Models\MediaAsset;
 use App\Models\ServicePackage;
 use App\Models\VirtualTour;
+use App\Models\Workspace;
 use App\Services\Domains\BrandPresenter;
 use App\Services\Domains\ChannelPresenter;
+use App\Services\Domains\PublicUrl;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 
 /**
@@ -28,6 +31,7 @@ class WebsitePresenter
         protected BrandPresenter $brands,
         protected ChannelPresenter $channel,
         protected MediaStorage $storage,
+        protected PublicUrl $urls,
     ) {}
 
     /**
@@ -41,7 +45,7 @@ class WebsitePresenter
         $brand = $this->brands->forWorkspace($workspace);
         $every = $this->channel->page($workspace, Request::create('/'))['tours'];
         $tours = $every->take(self::PORTFOLIO_LIMIT)->values();
-        $byId = $every->keyBy('id');
+        $byId = $this->featurable($workspace)->keyBy('id');
         $pickedIds = array_values(array_filter((array) $content['featured']['tour_ids'], 'is_string'));
         $chosen = collect($pickedIds)->map(fn (string $id): ?array => $byId->get($id))->filter()->take(WebsiteContent::MAX_FEATURED)->values();
 
@@ -128,10 +132,41 @@ class WebsitePresenter
      */
     public function tourOptions(AgencyWebsite $website): array
     {
-        return $this->channel->page($website->workspace, Request::create('/'))['tours']
-            ->map(fn (array $tour): array => ['id' => $tour['id'], 'title' => $tour['title'], 'cover_url' => $tour['cover_url'], 'scenes_count' => $tour['scenes_count']])
+        return $this->featurable($website->workspace)
+            ->map(fn (array $tour): array => ['id' => $tour['id'], 'title' => $tour['title'], 'cover_url' => $tour['cover_url'], 'scenes_count' => $tour['scenes_count'], 'visibility' => $tour['visibility']])
             ->values()
             ->all();
+    }
+
+    /**
+     * Published tours a visitor can open, public or by link only. The agency
+     * chooses these on purpose, so unlisted ones may be featured even though
+     * the gallery lists public tours only.
+     *
+     * @return Collection<int, array{id: string, title: string, description: string|null, location: string|null, cover_url: string|null, scenes_count: int, views: int, url: string, visibility: string}>
+     */
+    protected function featurable(Workspace $workspace): Collection
+    {
+        return VirtualTour::where('workspace_id', $workspace->id)
+            ->where('status', TourStatus::Published)
+            ->whereIn('visibility', [TourVisibility::Public, TourVisibility::Unlisted])
+            ->with(['coverAsset', 'property:id,name,city,country'])
+            ->withCount('scenes')
+            ->latest('published_at')
+            ->limit(60)
+            ->get()
+            ->map(fn (VirtualTour $tour): array => [
+                'id' => $tour->public_id,
+                'title' => $tour->title,
+                'description' => $tour->description,
+                'location' => $tour->property?->locationLabel(),
+                'cover_url' => $tour->coverAsset->thumbnail_url ?? null,
+                'scenes_count' => (int) $tour->getAttribute('scenes_count'),
+                'views' => 0,
+                'url' => $this->urls->tour($tour),
+                'visibility' => $tour->visibility->value,
+            ])
+            ->values();
     }
 
     /**
