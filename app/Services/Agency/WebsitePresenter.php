@@ -150,7 +150,7 @@ class WebsitePresenter
         return VirtualTour::where('workspace_id', $workspace->id)
             ->where('status', TourStatus::Published)
             ->whereIn('visibility', [TourVisibility::Public, TourVisibility::Unlisted])
-            ->with(['coverAsset', 'property:id,name,city,country'])
+            ->with(['coverAsset', 'scenes.mediaAsset', 'property:id,name,city,country'])
             ->withCount('scenes')
             ->latest('published_at')
             ->limit(60)
@@ -160,7 +160,7 @@ class WebsitePresenter
                 'title' => $tour->title,
                 'description' => $tour->description,
                 'location' => $tour->property?->locationLabel(),
-                'cover_url' => $tour->coverAsset->thumbnail_url ?? null,
+                'cover_url' => $tour->coverAsset->thumbnail_url ?? $tour->scenes->first()?->mediaAsset->thumbnail_url,
                 'scenes_count' => (int) $tour->getAttribute('scenes_count'),
                 'views' => 0,
                 'url' => $this->urls->tour($tour),

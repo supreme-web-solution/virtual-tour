@@ -42,7 +42,7 @@ class ChannelPresenter
 
         $tours = $publicTours()
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner->where('title', 'like', $like)->orWhere('description', 'like', $like)))
-            ->with(['coverAsset', 'property:id,name,city,country'])
+            ->with(['coverAsset', 'scenes.mediaAsset', 'property:id,name,city,country'])
             ->withCount('scenes')
             ->withCount('visits')
             ->when($sort === 'popular', fn ($query) => $query->orderByDesc('visits_count')->latest('published_at'))
@@ -55,7 +55,7 @@ class ChannelPresenter
                 'title' => $tour->title,
                 'description' => $tour->description,
                 'location' => $tour->property?->locationLabel(),
-                'cover_url' => $tour->coverAsset->thumbnail_url ?? null,
+                'cover_url' => $tour->coverAsset->thumbnail_url ?? $tour->scenes->first()?->mediaAsset->thumbnail_url,
                 'scenes_count' => (int) $tour->getAttribute('scenes_count'),
                 'views' => (int) $tour->getAttribute('visits_count'),
                 'url' => $this->urls->tour($tour),

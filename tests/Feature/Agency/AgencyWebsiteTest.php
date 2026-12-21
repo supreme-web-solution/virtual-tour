@@ -3,6 +3,7 @@
 use App\Enums\TourVisibility;
 use App\Enums\WorkspaceRole;
 use App\Models\AgencyWebsite;
+use App\Models\TourScene;
 use App\Models\User;
 use App\Models\VirtualTour;
 use App\Models\WebsiteEnquiry;
@@ -330,4 +331,14 @@ test('the gallery page lists every public tour, and the home page features the o
 
     $this->actingAs($this->owner)->get(route('website.edit'))
         ->assertInertia(fn (Assert $page) => $page->has('tourOptions', 5));
+});
+
+test('a featured tour without a cover shows its first scene instead', function () {
+    publishSite($this->workspace);
+    $tour = VirtualTour::factory()->inWorkspace($this->workspace)->published(TourVisibility::Public)->create(['cover_asset_id' => null]);
+    $scene = TourScene::factory()->forTour($tour)->create();
+
+    $this->get('/elite-tours')->assertInertia(fn (Assert $page) => $page
+        ->has('site.featured_tours', 1)
+        ->where('site.featured_tours.0.cover_url', $scene->mediaAsset->thumbnail_url));
 });
