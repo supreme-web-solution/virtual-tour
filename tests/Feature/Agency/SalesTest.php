@@ -96,7 +96,7 @@ test('active packages show on the agency website pricing section', function () {
     $this->get('/elite-tours')->assertInertia(fn (Assert $page) => $page
         ->has('site.packages', 1)
         ->where('site.packages.0.name', 'Starter')
-        ->where('site.content.layout.order.3', 'pricing'));
+        ->where('site.content.layout.order.5', 'pricing'));
 });
 
 test('a saved website gets the new pricing section slotted in after the portfolio', function () {
@@ -106,7 +106,7 @@ test('a saved website gets the new pricing section slotted in after the portfoli
     $website->forceFill(['content' => $content])->save();
 
     expect(app(WebsiteContent::class)->resolve($website->fresh())['layout']['order'])
-        ->toBe(['contact', 'portfolio', 'pricing', 'services', 'industries', 'about', 'testimonials', 'booking']);
+        ->toBe(['contact', 'featured', 'portfolio', 'pricing', 'services', 'industries', 'process', 'about', 'testimonials', 'faq', 'booking']);
 });
 
 test('team members add prospects and the list filters by stage, category and owner', function () {

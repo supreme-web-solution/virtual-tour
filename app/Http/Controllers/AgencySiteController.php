@@ -9,6 +9,7 @@ use App\Models\WebsiteEnquiry;
 use App\Models\Workspace;
 use App\Models\WorkspaceDomain;
 use App\Notifications\NewWebsiteEnquiryNotification;
+use App\Services\Agency\WebsiteDesign;
 use App\Services\Agency\WebsitePresenter;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
@@ -32,22 +33,24 @@ class AgencySiteController extends Controller
 
     public function __construct(protected WebsitePresenter $presenter) {}
 
-    public function show(Request $request, string $agency): Response
+    public function show(Request $request, string $agency, ?string $page = null): Response
     {
         $website = $this->publishedSite($agency);
+        $key = $this->pageKey($page);
 
-        return $this->render($website, route('agency.site', $agency));
+        return $this->render($website, $key === 'home' ? route('agency.site', $agency) : route('agency.site.page', [$agency, $page]), $key, '/'.$website->workspace->channel_slug);
     }
 
     /**
      * The home page of a custom domain whose agency website is live.
      */
-    public function showForDomain(WorkspaceDomain $domain): Response
+    public function showForDomain(WorkspaceDomain $domain, ?string $page = null): Response
     {
         /** @var AgencyWebsite $website */
         $website = $domain->workspace->website;
+        $key = $this->pageKey($page);
 
-        return $this->render($website, $domain->url());
+        return $this->render($website, rtrim($domain->url(), '/').($page ? '/'.$page : ''), $key, '', $domain->workspace);
     }
 
     public function enquire(Request $request, string $agency): RedirectResponse
@@ -98,13 +101,29 @@ class AgencySiteController extends Controller
         return $website;
     }
 
-    protected function render(AgencyWebsite $website, string $url): Response
+    /**
+     * The page an address ends in. Home is the bare address; anything else must be a real page.
+     */
+    protected function pageKey(?string $slug): string
     {
-        $page = $this->presenter->page($website);
+        $key = WebsiteDesign::pageForSlug($slug);
+        abort_if($key === null, 404);
+
+        return $key;
+    }
+
+    protected function render(AgencyWebsite $website, string $url, string $pageKey, string $base, ?Workspace $workspace = null): Response
+    {
+        if ($workspace !== null) {
+            $website->setRelation('workspace', $workspace);
+        }
+
+        $page = $this->presenter->page($website, $pageKey, $base);
+        abort_unless(in_array($pageKey, array_column($page['site']['pages'], 'key'), true), 404);
 
         return Inertia::render('public/AgencySite', $page)->withViewData([
             'seo' => [
-                ...$this->presenter->seo($website),
+                ...$this->presenter->seo($website, $pageKey),
                 'url' => $url,
                 'indexable' => true,
                 'site_name' => $page['site']['brand']['site_name'],

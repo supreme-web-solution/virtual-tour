@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Http\Controllers\AgencySiteController;
 use App\Http\Controllers\DomainShowcaseController;
 use App\Models\WorkspaceDomain;
+use App\Services\Agency\WebsiteDesign;
 use App\Services\Domains\DomainService;
 use Closure;
 use Illuminate\Http\Request;
@@ -54,6 +55,11 @@ class HandleCustomDomain
 
         if ($request->routeIs('home') && $domain->workspace->website?->isPublished()) {
             return app(AgencySiteController::class)->showForDomain($domain)->toResponse($request);
+        }
+
+        // /services, /about and the rest are the website's other pages on its own domain.
+        if ($request->routeIs('agency.site') && $domain->workspace->website?->isPublished() && WebsiteDesign::pageForSlug((string) $request->route('agency')) !== null) {
+            return app(AgencySiteController::class)->showForDomain($domain, (string) $request->route('agency'))->toResponse($request);
         }
 
         if ($request->routeIs('home')) {

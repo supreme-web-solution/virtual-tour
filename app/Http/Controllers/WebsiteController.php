@@ -13,6 +13,7 @@ use App\Models\Workspace;
 use App\Services\ActivityLogger;
 use App\Services\Agency\SiteAddress;
 use App\Services\Agency\WebsiteContent;
+use App\Services\Agency\WebsiteDesign;
 use App\Services\Agency\WebsitePresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,7 +55,10 @@ class WebsiteController extends Controller
             'templates' => WebsiteTemplate::options(),
             'fonts' => AgencyWebsite::FONTS,
             'markets' => AgencyMarket::options(),
-            'limits' => ['services' => WebsiteContent::MAX_SERVICES, 'testimonials' => WebsiteContent::MAX_TESTIMONIALS],
+            'design' => WebsiteDesign::catalog(),
+            'tourOptions' => $this->presenter->tourOptions($website),
+            'pages' => collect(WebsiteDesign::PAGES)->map(fn (array $page, string $key): array => ['key' => $key, 'label' => $page['label'], 'sections' => $page['sections']])->values()->all(),
+            'limits' => ['services' => WebsiteContent::MAX_SERVICES, 'testimonials' => WebsiteContent::MAX_TESTIMONIALS, 'process' => WebsiteContent::MAX_PROCESS, 'faq' => WebsiteContent::MAX_FAQ],
             'enquiries' => WebsiteEnquiry::where('workspace_id', $workspace->id)->latest()->limit(100)->get()
                 ->map(fn (WebsiteEnquiry $enquiry): array => [
                     'id' => $enquiry->ulid,
@@ -102,6 +106,35 @@ class WebsiteController extends Controller
             'content.services.items' => ['present', 'array', 'max:'.WebsiteContent::MAX_SERVICES],
             'content.services.items.*.title' => $text(80, true),
             'content.services.items.*.description' => $text(300),
+            'content.featured.enabled' => $toggle,
+            'content.featured.title' => $text(80, true),
+            'content.featured.intro' => $text(300),
+            'content.featured.tour_ids' => ['sometimes', 'array', 'max:'.WebsiteContent::MAX_FEATURED],
+            'content.featured.tour_ids.*' => ['string', 'max:40'],
+            'content.process.enabled' => $toggle,
+            'content.process.title' => $text(80, true),
+            'content.process.intro' => $text(300),
+            'content.process.items' => ['present', 'array', 'max:'.WebsiteContent::MAX_PROCESS],
+            'content.process.items.*.title' => $text(80, true),
+            'content.process.items.*.description' => $text(300),
+            'content.faq.enabled' => $toggle,
+            'content.faq.title' => $text(80, true),
+            'content.faq.intro' => $text(300),
+            'content.faq.items' => ['present', 'array', 'max:'.WebsiteContent::MAX_FAQ],
+            'content.faq.items.*.title' => $text(160, true),
+            'content.faq.items.*.description' => $text(600),
+            'content.cta.enabled' => $toggle,
+            'content.cta.title' => $text(100, true),
+            'content.cta.body' => $text(300),
+            'content.cta.button_label' => $text(40, true),
+            'content.design' => ['sometimes', 'array'],
+            'content.design.nav.layout' => ['sometimes', Rule::in(array_keys(WebsiteDesign::NAV_LAYOUTS))],
+            'content.design.nav.style' => ['sometimes', Rule::in(array_keys(WebsiteDesign::NAV_STYLES))],
+            'content.design.nav.sticky' => ['sometimes', 'boolean'],
+            'content.design.nav.overlay' => ['sometimes', 'boolean'],
+            'content.design.nav.button' => ['sometimes', 'boolean'],
+            'content.design.footer.variant' => ['sometimes', Rule::in(array_keys(WebsiteDesign::FOOTERS))],
+            ...collect(WebsiteDesign::SECTIONS)->mapWithKeys(fn (array $section, string $key): array => ["content.design.variants.{$key}" => ['sometimes', Rule::in(array_keys($section['variants']))]])->all(),
             'content.industries.enabled' => $toggle,
             'content.industries.title' => $text(80, true),
             'content.industries.intro' => $text(300),

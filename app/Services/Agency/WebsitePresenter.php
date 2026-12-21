@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Crypt;
  */
 class WebsitePresenter
 {
-    public const PORTFOLIO_LIMIT = 9;
+    public const PORTFOLIO_LIMIT = 24;
 
     public function __construct(
         protected WebsiteContent $content,
@@ -33,18 +33,30 @@ class WebsitePresenter
     /**
      * @return array<string, mixed>
      */
-    public function site(AgencyWebsite $website): array
+    public function site(AgencyWebsite $website, ?string $base = null): array
     {
         $workspace = $website->workspace;
         $content = $this->content->resolve($website);
         $profile = $workspace->agencyProfile();
         $brand = $this->brands->forWorkspace($workspace);
-        $tours = $this->channel->page($workspace, Request::create('/'))['tours']->take(self::PORTFOLIO_LIMIT)->values();
+        $every = $this->channel->page($workspace, Request::create('/'))['tours'];
+        $tours = $every->take(self::PORTFOLIO_LIMIT)->values();
+        $byId = $every->keyBy('id');
+        $pickedIds = array_values(array_filter((array) $content['featured']['tour_ids'], 'is_string'));
+        $chosen = collect($pickedIds)->map(fn (string $id): ?array => $byId->get($id))->filter()->take(WebsiteContent::MAX_FEATURED)->values();
+
+        $pages = $this->pages($website, $content, count($tours), $workspace->servicePackages()->where('is_active', true)->exists(), count($profile['markets']) > 0);
+        $base ??= '/'.$workspace->channel_slug;
 
         return [
             'template' => $website->template->value,
             'font' => $website->font,
             'content' => $content,
+            'pages' => collect($pages)->map(fn (string $key): array => [
+                'key' => $key,
+                'label' => WebsiteDesign::PAGES[$key]['label'],
+                'href' => rtrim($base, '/').(WebsiteDesign::PAGES[$key]['slug'] === '' ? '' : '/'.WebsiteDesign::PAGES[$key]['slug']) ?: '/',
+            ])->values()->all(),
             'banner_url' => $this->bannerUrl($website, $content['hero']['banner_asset_id']),
             'brand' => [
                 'name' => $brand['name'],
@@ -68,6 +80,8 @@ class WebsitePresenter
                 ->map(fn (AgencyMarket $market): array => ['value' => $market->value, 'label' => $market->label(), 'pitch' => $market->pitch()])
                 ->values(),
             'tours' => $tours,
+            // The tours the agency picked to feature; the newest ones when none are picked.
+            'featured_tours' => ($chosen->isNotEmpty() ? $chosen : $every->take(WebsiteContent::MAX_FEATURED))->values(),
             'packages' => $workspace->servicePackages()->where('is_active', true)->orderBy('position')->oldest()->get()
                 ->map(fn (ServicePackage $package): array => $package->toCard())->values(),
             'gallery_url' => $workspace->channel_enabled && $workspace->channel_slug ? route('channel.show', $workspace->channel_slug) : null,
@@ -79,10 +93,11 @@ class WebsitePresenter
      *
      * @return array<string, mixed>
      */
-    public function page(AgencyWebsite $website): array
+    public function page(AgencyWebsite $website, string $pageKey = 'home', ?string $base = null): array
     {
         return [
-            'site' => $site = $this->site($website),
+            'site' => $site = $this->site($website, $base),
+            'page' => $pageKey,
             'siteName' => $site['brand']['name'],
             'enquiryUrl' => route('agency.site.enquiries', $website->workspace->channel_slug, false),
             'formToken' => Crypt::encryptString((string) now()->getTimestamp()),
@@ -92,15 +107,59 @@ class WebsitePresenter
     /**
      * @return array{title: string, description: string, image: string|null}
      */
-    public function seo(AgencyWebsite $website): array
+    public function seo(AgencyWebsite $website, string $pageKey = 'home'): array
     {
         $site = $this->site($website);
+        $pageTitle = $pageKey === 'home' ? null : WebsiteDesign::PAGES[$pageKey]['label'];
 
         return [
-            'title' => $site['content']['seo']['title'] ?: $site['brand']['name'].' · '.$site['content']['hero']['headline'],
+            'title' => $pageTitle !== null
+                ? $pageTitle.' · '.$site['brand']['name']
+                : ($site['content']['seo']['title'] ?: $site['brand']['name'].' · '.$site['content']['hero']['headline']),
             'description' => str($site['content']['seo']['description'] ?: $site['content']['hero']['subheadline'])->limit(160)->toString(),
             'image' => $site['banner_url'] ?? $site['brand']['logo_url'],
         ];
+    }
+
+    /**
+     * The tours an agency can feature: its published public tours, newest first.
+     *
+     * @return array<int, array{id: string, title: string, cover_url: string|null, scenes_count: int}>
+     */
+    public function tourOptions(AgencyWebsite $website): array
+    {
+        return $this->channel->page($website->workspace, Request::create('/'))['tours']
+            ->map(fn (array $tour): array => ['id' => $tour['id'], 'title' => $tour['title'], 'cover_url' => $tour['cover_url'], 'scenes_count' => $tour['scenes_count']])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The pages that have something to show, home first. A page with all its
+     * sections switched off, or with nothing to list, is left out of the menu.
+     *
+     * @param  array<string, mixed>  $content
+     * @return list<string>
+     */
+    public function pages(AgencyWebsite $website, array $content, int $tours, bool $hasPackages, bool $hasMarkets): array
+    {
+        $pages = ['home'];
+
+        $show = [
+            'services' => $content['services']['enabled'] || ($content['industries']['enabled'] && $hasMarkets) || $content['process']['enabled'] || $content['faq']['enabled'],
+            'gallery' => $content['portfolio']['enabled'] && $tours > 0,
+            'pricing' => $content['pricing']['enabled'] && $hasPackages,
+            'about' => $content['about']['enabled'] || ($content['testimonials']['enabled'] && $content['testimonials']['items'] !== []),
+            'contact' => $content['booking']['enabled'] || $content['contact']['enabled'],
+        ];
+
+        foreach ($show as $key => $visible) {
+            if ($visible) {
+                $pages[] = $key;
+            }
+        }
+
+        return $pages;
     }
 
     /**

@@ -432,6 +432,11 @@ Route::get('{agency}', [AgencySiteController::class, 'show'])
     ->where('agency', SiteAddress::PATTERN)
     ->fallback()
     ->name('agency.site');
+Route::get('{agency}/{page}', [AgencySiteController::class, 'show'])
+    ->where('agency', SiteAddress::PATTERN)
+    ->where('page', 'services|gallery|pricing|about|contact')
+    ->fallback()
+    ->name('agency.site.page');
 Route::post('{agency}/enquiries', [AgencySiteController::class, 'enquire'])
     ->where('agency', SiteAddress::PATTERN)
     ->middleware(['throttle:10,1', 'throttle:60,60'])

@@ -33,12 +33,16 @@ import AgencySite from '@/components/agency-site/AgencySite.vue';
 import type {
     AgencySiteData,
     SiteContent,
+    SiteDesign,
     SiteFont,
+    SitePageKey,
     SitePart,
     SiteSectionKey,
     SiteTemplate,
 } from '@/components/agency-site/types';
 import InputError from '@/components/InputError.vue';
+import ItemsEditor from '@/components/website/ItemsEditor.vue';
+import OptionPicker from '@/components/website/OptionPicker.vue';
 import SocialLinksFields from '@/components/website/SocialLinksFields.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,7 +84,30 @@ const props = defineProps<{
     preview: AgencySiteData;
     templates: (Option & { description: string })[];
     fonts: SiteFont[];
-    limits: { services: number; testimonials: number };
+    limits: {
+        services: number;
+        testimonials: number;
+        process: number;
+        faq: number;
+    };
+    tourOptions: {
+        id: string;
+        title: string;
+        cover_url: string | null;
+        scenes_count: number;
+    }[];
+    design: {
+        sections: Record<
+            string,
+            { label: string; variants: { value: string; label: string }[] }
+        >;
+        nav: {
+            layouts: { value: string; label: string }[];
+            styles: { value: string; label: string }[];
+        };
+        footers: { value: string; label: string }[];
+        recommended: Record<string, SiteDesign>;
+    };
     enquiries: Enquiry[];
     tab: 'editor' | 'enquiries';
     assetTypes: AssetTypeOption[];
@@ -105,6 +132,7 @@ const view = ref<'editor' | 'enquiries'>(props.tab);
 const panel = ref<'content' | 'design' | 'settings'>('content');
 const device = ref<'desktop' | 'tablet' | 'mobile'>('desktop');
 const selected = ref<SitePart | null>('hero');
+const previewPage = ref<SitePageKey>('home');
 
 const form = useForm({
     template: props.website.template,
@@ -130,14 +158,35 @@ const site = computed<AgencySiteData>(() => ({
 
 const partLabels: Record<SitePart, string> = {
     hero: 'Banner',
+    featured: 'Featured tours',
     services: 'Services',
     industries: 'Industries',
-    portfolio: 'Portfolio',
+    portfolio: 'Gallery',
     pricing: 'Pricing',
     about: 'About',
     testimonials: 'Testimonials',
+    process: 'How it works',
+    faq: 'Questions',
+    cta: 'Closing banner',
     booking: 'Book a tour',
     contact: 'Contact',
+};
+
+/** The page each part is on, so selecting one shows the page it is on. */
+const pageOfPart: Record<SitePart, SitePageKey> = {
+    hero: 'home',
+    cta: 'home',
+    services: 'services',
+    industries: 'services',
+    process: 'services',
+    faq: 'services',
+    portfolio: 'gallery',
+    featured: 'home',
+    pricing: 'pricing',
+    about: 'about',
+    testimonials: 'about',
+    booking: 'contact',
+    contact: 'contact',
 };
 
 type TextField = {
@@ -161,6 +210,10 @@ const textFields: Record<SitePart, TextField[]> = {
         { key: 'title', label: 'Heading', max: 80 },
         { key: 'intro', label: 'Introduction', max: 300, long: true },
     ],
+    featured: [
+        { key: 'title', label: 'Heading', max: 80 },
+        { key: 'intro', label: 'Introduction', max: 300, long: true },
+    ],
     portfolio: [
         { key: 'title', label: 'Heading', max: 80 },
         { key: 'intro', label: 'Introduction', max: 300, long: true },
@@ -174,6 +227,19 @@ const textFields: Record<SitePart, TextField[]> = {
         { key: 'body', label: 'About your agency', max: 3000, long: true },
     ],
     testimonials: [],
+    process: [
+        { key: 'title', label: 'Heading', max: 80 },
+        { key: 'intro', label: 'Introduction', max: 300, long: true },
+    ],
+    faq: [
+        { key: 'title', label: 'Heading', max: 80 },
+        { key: 'intro', label: 'Introduction', max: 300, long: true },
+    ],
+    cta: [
+        { key: 'title', label: 'Headline', max: 100 },
+        { key: 'body', label: 'Text', max: 300, long: true },
+        { key: 'button_label', label: 'Button text', max: 40 },
+    ],
     booking: [
         { key: 'title', label: 'Heading', max: 80 },
         { key: 'intro', label: 'Introduction', max: 300, long: true },
@@ -186,8 +252,10 @@ const textFields: Record<SitePart, TextField[]> = {
 
 const partNotes: Partial<Record<SitePart, string>> = {
     industries: 'Lists the kinds of business you chose in Agency details.',
-    portfolio: 'Shows your latest published public tours automatically.',
+    portfolio:
+        'The Gallery page shows all your published public tours automatically.',
     pricing: 'Shows your active packages from Services & pricing.',
+    cta: 'Shown at the bottom of every page except Contact. The button opens the Contact page.',
     contact: 'Email, phone, WhatsApp and location come from Agency details.',
 };
 
@@ -207,13 +275,28 @@ function isEnabled(part: SitePart): boolean {
     return part === 'hero' ? true : form.content[part].enabled;
 }
 
-function toggleSection(part: SiteSectionKey): void {
+function toggleFeatured(id: string): void {
+    const ids = form.content.featured.tour_ids;
+    const index = ids.indexOf(id);
+
+    if (index >= 0) {
+        ids.splice(index, 1);
+    } else if (ids.length < 3) {
+        ids.push(id);
+    }
+}
+
+function toggleSection(part: SitePart): void {
+    if (part === 'hero') {
+        return;
+    }
+
     form.content[part].enabled = !form.content[part].enabled;
 }
 
-function move(part: SiteSectionKey, offset: -1 | 1): void {
+function move(part: SitePart, offset: -1 | 1): void {
     const order = form.content.layout.order;
-    const from = order.indexOf(part);
+    const from = order.indexOf(part as SiteSectionKey);
     const to = from + offset;
 
     if (to < 0 || to >= order.length) {
@@ -221,7 +304,7 @@ function move(part: SiteSectionKey, offset: -1 | 1): void {
     }
 
     order.splice(from, 1);
-    order.splice(to, 0, part);
+    order.splice(to, 0, part as SiteSectionKey);
 }
 
 const inspector = ref<HTMLElement | null>(null);
@@ -229,6 +312,11 @@ const inspector = ref<HTMLElement | null>(null);
 async function select(part: SitePart, scrollPreview = true): Promise<void> {
     selected.value = part;
     panel.value = 'content';
+
+    if (scrollPreview) {
+        previewPage.value = pageOfPart[part];
+    }
+
     await nextTick();
     inspector.value
         ?.querySelector(`[data-part="${part}"]`)
@@ -240,6 +328,47 @@ async function select(part: SitePart, scrollPreview = true): Promise<void> {
             ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
+
+const firstPart: Record<SitePageKey, SitePart> = {
+    home: 'hero',
+    services: 'services',
+    gallery: 'portfolio',
+    pricing: 'pricing',
+    about: 'about',
+    contact: 'booking',
+};
+
+/** Using the menu in the preview shows that page and opens its first section here. */
+function showPage(key: SitePageKey): void {
+    previewPage.value = key;
+    void select(firstPart[key], false);
+}
+
+/** A look comes with a matching mix of layouts; each can be changed afterwards. */
+function chooseTemplate(template: SiteTemplate): void {
+    form.template = template;
+    form.content.design = JSON.parse(
+        JSON.stringify(props.design.recommended[template]),
+    ) as SiteDesign;
+}
+
+const swatches: Record<SiteTemplate, { bg: string; ink: string }> = {
+    modern: {
+        bg: 'bg-gradient-to-br from-white to-slate-200',
+        ink: 'bg-slate-800',
+    },
+    classic: { bg: 'bg-[#faf7f2]', ink: 'bg-stone-700' },
+    bold: { bg: 'bg-slate-950', ink: 'bg-white' },
+    midnight: {
+        bg: 'bg-gradient-to-br from-[#070b16] to-indigo-900',
+        ink: 'bg-sky-300',
+    },
+    fresh: {
+        bg: 'bg-gradient-to-br from-sky-100 to-emerald-100',
+        ink: 'bg-sky-600',
+    },
+    studio: { bg: 'bg-[#e6ddd0]', ink: 'bg-neutral-800' },
+};
 
 // Services and testimonials lists.
 function addService(): void {
@@ -554,6 +683,7 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                             v-for="(part, index) in [
                                 'hero',
                                 ...form.content.layout.order,
+                                'cta',
                             ] as SitePart[]"
                             :key="part"
                             :data-part="part"
@@ -589,6 +719,7 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                                 </button>
                                 <template v-if="part !== 'hero'">
                                     <Button
+                                        v-if="part !== 'cta'"
                                         variant="ghost"
                                         size="icon-sm"
                                         :aria-label="`Move ${partLabels[part]} up`"
@@ -597,6 +728,7 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                                         ><ArrowUp
                                     /></Button>
                                     <Button
+                                        v-if="part !== 'cta'"
                                         variant="ghost"
                                         size="icon-sm"
                                         :aria-label="`Move ${partLabels[part]} down`"
@@ -754,6 +886,100 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                                     />
                                 </div>
 
+                                <!-- Featured tours -->
+                                <div
+                                    v-if="part === 'featured'"
+                                    class="space-y-2"
+                                >
+                                    <Label>Tours to show (up to 3)</Label>
+                                    <p class="text-xs text-muted-foreground">
+                                        Visitors click one to open the live
+                                        tour. Leave all unticked to show your
+                                        newest tours.
+                                    </p>
+                                    <p
+                                        v-if="tourOptions.length === 0"
+                                        class="rounded-md border border-dashed p-3 text-xs text-muted-foreground"
+                                    >
+                                        Publish a tour as public and it will be
+                                        listed here.
+                                    </p>
+                                    <label
+                                        v-for="tour in tourOptions"
+                                        :key="tour.id"
+                                        class="flex cursor-pointer items-center gap-3 rounded-md border p-2 text-sm"
+                                        :class="
+                                            form.content.featured.tour_ids.includes(
+                                                tour.id,
+                                            )
+                                                ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30'
+                                                : 'hover:bg-muted/50'
+                                        "
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            class="size-4"
+                                            :checked="
+                                                form.content.featured.tour_ids.includes(
+                                                    tour.id,
+                                                )
+                                            "
+                                            :disabled="
+                                                !form.content.featured.tour_ids.includes(
+                                                    tour.id,
+                                                ) &&
+                                                form.content.featured.tour_ids
+                                                    .length >= 3
+                                            "
+                                            @change="toggleFeatured(tour.id)"
+                                        />
+                                        <img
+                                            v-if="tour.cover_url"
+                                            :src="tour.cover_url"
+                                            alt=""
+                                            class="h-9 w-14 rounded object-cover"
+                                        />
+                                        <span class="min-w-0 flex-1 truncate">{{
+                                            tour.title
+                                        }}</span>
+                                    </label>
+                                </div>
+
+                                <!-- Layout -->
+                                <div
+                                    v-if="design.sections[part]"
+                                    class="space-y-2"
+                                >
+                                    <Label>Layout</Label>
+                                    <OptionPicker
+                                        v-model="
+                                            form.content.design.variants[part]
+                                        "
+                                        :options="
+                                            design.sections[part].variants
+                                        "
+                                    />
+                                </div>
+
+                                <ItemsEditor
+                                    v-if="part === 'process'"
+                                    v-model="form.content.process.items"
+                                    :max="limits.process"
+                                    add-label="Add a step"
+                                    title-placeholder="Step title"
+                                    description-placeholder="What happens in this step"
+                                />
+                                <ItemsEditor
+                                    v-if="part === 'faq'"
+                                    v-model="form.content.faq.items"
+                                    :max="limits.faq"
+                                    add-label="Add a question"
+                                    title-placeholder="Question"
+                                    description-placeholder="Answer"
+                                    :title-max="160"
+                                    :description-max="600"
+                                />
+
                                 <!-- Services list -->
                                 <div
                                     v-if="part === 'services'"
@@ -896,53 +1122,120 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                     <!-- Design -->
                     <div v-else-if="panel === 'design'" class="space-y-6">
                         <div class="space-y-2">
-                            <Label>Template</Label>
-                            <button
-                                v-for="template in templates"
-                                :key="template.value"
-                                type="button"
-                                class="flex w-full items-start gap-3 rounded-lg border p-3 text-left transition"
-                                :class="
-                                    form.template === template.value
-                                        ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30'
-                                        : 'hover:bg-muted/50'
-                                "
-                                :aria-pressed="form.template === template.value"
-                                @click="
-                                    form.template =
-                                        template.value as SiteTemplate
-                                "
-                            >
-                                <span
-                                    class="mt-0.5 h-10 w-14 shrink-0 overflow-hidden rounded border"
-                                    :class="{
-                                        'bg-gradient-to-t from-slate-800 to-slate-400':
-                                            template.value === 'modern',
-                                        'bg-[#faf7f2]':
-                                            template.value === 'classic',
-                                        'bg-slate-950':
-                                            template.value === 'bold',
-                                    }"
+                            <Label>Look</Label>
+                            <p class="text-xs text-muted-foreground">
+                                Each look comes with a matching mix of layouts.
+                                You can change any of them afterwards.
+                            </p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button
+                                    v-for="template in templates"
+                                    :key="template.value"
+                                    type="button"
+                                    class="space-y-2 rounded-lg border p-2.5 text-left transition"
+                                    :class="
+                                        form.template === template.value
+                                            ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30'
+                                            : 'hover:bg-muted/50'
+                                    "
+                                    :aria-pressed="
+                                        form.template === template.value
+                                    "
+                                    @click="
+                                        chooseTemplate(
+                                            template.value as SiteTemplate,
+                                        )
+                                    "
                                 >
                                     <span
-                                        v-if="template.value === 'classic'"
-                                        class="mt-2 ml-1.5 block h-6 w-5 rounded-sm bg-stone-300"
-                                    />
-                                    <span
-                                        v-if="template.value === 'bold'"
-                                        class="mt-3 ml-1.5 block h-1.5 w-9 rounded-sm bg-white"
-                                    />
-                                </span>
-                                <span class="space-y-0.5">
+                                        class="flex h-14 flex-col justify-center gap-1.5 rounded border px-2.5"
+                                        :class="
+                                            swatches[
+                                                template.value as SiteTemplate
+                                            ].bg
+                                        "
+                                    >
+                                        <span
+                                            class="h-1.5 w-3/4 rounded-sm"
+                                            :class="
+                                                swatches[
+                                                    template.value as SiteTemplate
+                                                ].ink
+                                            "
+                                        />
+                                        <span
+                                            class="h-1 w-1/2 rounded-sm opacity-40"
+                                            :class="
+                                                swatches[
+                                                    template.value as SiteTemplate
+                                                ].ink
+                                            "
+                                        />
+                                        <span
+                                            class="mt-0.5 h-2 w-6 rounded-full"
+                                            :style="{
+                                                background:
+                                                    preview.brand.primary_color,
+                                            }"
+                                        />
+                                    </span>
                                     <span class="block text-sm font-medium">{{
                                         template.label
                                     }}</span>
                                     <span
-                                        class="block text-xs text-muted-foreground"
+                                        class="block text-[11px] leading-snug text-muted-foreground"
                                         >{{ template.description }}</span
                                     >
-                                </span>
-                            </button>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <Label>Menu</Label>
+                            <OptionPicker
+                                v-model="form.content.design.nav.layout"
+                                :options="design.nav.layouts"
+                            />
+                            <p class="pt-1 text-xs text-muted-foreground">
+                                Current page marker
+                            </p>
+                            <OptionPicker
+                                v-model="form.content.design.nav.style"
+                                :options="design.nav.styles"
+                                columns
+                            />
+                            <label class="flex items-center gap-2 pt-1 text-sm">
+                                <input
+                                    v-model="form.content.design.nav.sticky"
+                                    type="checkbox"
+                                    class="size-4"
+                                />
+                                Keep the menu at the top while scrolling
+                            </label>
+                            <label class="flex items-center gap-2 text-sm">
+                                <input
+                                    v-model="form.content.design.nav.overlay"
+                                    type="checkbox"
+                                    class="size-4"
+                                />
+                                Float over the banner on the home page
+                            </label>
+                            <label class="flex items-center gap-2 text-sm">
+                                <input
+                                    v-model="form.content.design.nav.button"
+                                    type="checkbox"
+                                    class="size-4"
+                                />
+                                Show a booking button in the menu
+                            </label>
+                        </div>
+
+                        <div class="space-y-2">
+                            <Label>Footer</Label>
+                            <OptionPicker
+                                v-model="form.content.design.footer.variant"
+                                :options="design.footers"
+                            />
                         </div>
 
                         <div class="space-y-2">
@@ -1104,7 +1397,9 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                         :site="site"
                         editing
                         :selected="selected"
+                        :page="previewPage"
                         @select="select($event, false)"
+                        @page="showPage($event)"
                     />
                 </div>
             </main>

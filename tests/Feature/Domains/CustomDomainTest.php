@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\VideoProject;
 use App\Models\VirtualTour;
 use App\Models\WorkspaceDomain;
+use App\Services\Agency\WebsiteContent;
 use App\Services\Billing\EntitlementService;
 use App\Services\Domains\BrandPresenter;
 use App\Services\Domains\DnsLookup;
@@ -266,4 +267,21 @@ test('only owners and admins can browse logo images', function () {
     $editor->switchWorkspace($this->workspace);
 
     $this->actingAs($editor)->getJson(route('brand.logos'))->assertForbidden();
+});
+
+test('a live agency website serves its other pages on the custom domain, with menu links on that domain', function () {
+    verifiedDomain();
+    $this->workspace->forceFill(['channel_slug' => 'agency-site'])->save();
+    $website = app(WebsiteContent::class)->for($this->workspace);
+    $website->forceFill(['published_at' => now()])->save();
+    auth()->logout();
+
+    $this->get('https://tours.agency.com/')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('public/AgencySite')
+        ->where('page', 'home')
+        ->where('site.pages.0.href', '/')
+        ->where('site.pages.1.href', '/services'));
+
+    $this->get('https://tours.agency.com/services')->assertOk()->assertInertia(fn (Assert $page) => $page->where('page', 'services'));
+    $this->get('https://tours.agency.com/nope')->assertNotFound();
 });

@@ -17,12 +17,18 @@ class WebsiteContent
 
     public const MAX_TESTIMONIALS = 6;
 
+    public const MAX_PROCESS = 6;
+
+    public const MAX_FAQ = 8;
+
+    public const MAX_FEATURED = 3;
+
     /**
      * Sections that can be hidden and reordered. The banner always comes first.
      *
      * @var list<string>
      */
-    public const SECTIONS = ['services', 'industries', 'portfolio', 'pricing', 'about', 'testimonials', 'booking', 'contact'];
+    public const SECTIONS = ['featured', 'services', 'industries', 'process', 'portfolio', 'pricing', 'about', 'testimonials', 'faq', 'booking', 'contact'];
 
     public const SOCIALS = ['facebook', 'instagram', 'linkedin', 'youtube', 'tiktok', 'x'];
 
@@ -55,6 +61,7 @@ class WebsiteContent
         }
 
         $content['layout']['order'] = $this->completeOrder((array) $content['layout']['order']);
+        $content['design'] = app(WebsiteDesign::class)->resolve(is_array($stored['design'] ?? null) ? $stored['design'] : [], $website->template);
 
         return $content;
     }
@@ -103,6 +110,12 @@ class WebsiteContent
                 'cta_label' => 'Book a virtual tour',
                 'banner_asset_id' => null,
             ],
+            'featured' => [
+                'enabled' => true,
+                'title' => 'Step inside our tours',
+                'intro' => 'Click one to explore it in 360°, right here.',
+                'tour_ids' => [],
+            ],
             'services' => [
                 'enabled' => true,
                 'title' => 'What we do',
@@ -119,9 +132,20 @@ class WebsiteContent
                 'title' => 'Who we work with',
                 'intro' => 'Virtual tours that bring in customers for:',
             ],
+            'process' => [
+                'enabled' => true,
+                'title' => 'How it works',
+                'intro' => 'From the first message to a live tour, in four simple steps.',
+                'items' => [
+                    ['title' => 'Book a shoot', 'description' => 'Tell us about your space and pick a day that suits you.'],
+                    ['title' => 'We capture it', 'description' => 'We photograph every room in 360° in a single visit.'],
+                    ['title' => 'We build your tour', 'description' => 'Hotspots, floor plan and your branding, added for you.'],
+                    ['title' => 'Share it everywhere', 'description' => 'A link and embed code for your website, listings and social pages.'],
+                ],
+            ],
             'portfolio' => [
                 'enabled' => true,
-                'title' => 'Our work',
+                'title' => 'Our tours',
                 'intro' => 'Step inside some of the tours we have made.',
             ],
             'pricing' => [
@@ -140,6 +164,17 @@ class WebsiteContent
                 'enabled' => false,
                 'items' => [],
             ],
+            'faq' => [
+                'enabled' => true,
+                'title' => 'Questions, answered',
+                'intro' => null,
+                'items' => [
+                    ['title' => 'How long does a shoot take?', 'description' => 'Most spaces take one to three hours, depending on size.'],
+                    ['title' => 'Do I need special equipment or to prepare?', 'description' => 'No. We bring everything. Tidy up, open the blinds and we handle the rest.'],
+                    ['title' => 'How fast do I get my tour?', 'description' => 'Usually within a few working days of the shoot.'],
+                    ['title' => 'Can I put it on my own website?', 'description' => 'Yes. You get a link and an embed code that works on any site or listing.'],
+                ],
+            ],
             'booking' => [
                 'enabled' => true,
                 'title' => 'Book a virtual tour shoot',
@@ -149,6 +184,12 @@ class WebsiteContent
                 'enabled' => true,
                 'title' => 'Get in touch',
                 'intro' => 'Questions, prices or a custom project? Send us a message.',
+            ],
+            'cta' => [
+                'enabled' => true,
+                'title' => 'Ready to show your space in 360°?',
+                'body' => 'Tell us about your space and we will be in touch within one working day.',
+                'button_label' => 'Book a virtual tour',
             ],
             'layout' => [
                 'order' => self::SECTIONS,

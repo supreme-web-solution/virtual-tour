@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\TourVisibility;
 use App\Enums\WorkspaceRole;
 use App\Models\AgencyWebsite;
 use App\Models\User;
+use App\Models\VirtualTour;
 use App\Models\WebsiteEnquiry;
 use App\Models\Workspace;
 use App\Notifications\NewWebsiteEnquiryNotification;
@@ -223,4 +225,109 @@ test('launching an agency from the wizard puts its website live', function () {
 
     $this->get('/sunrise-tours')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('site.content.hero.headline', 'Sell properties faster with immersive 360° tours'));
+});
+
+test('the site is several pages, and the menu only lists pages that have something to show', function () {
+    publishSite($this->workspace);
+
+    $this->get('/elite-tours')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page', 'home')
+        ->where('site.pages', [
+            ['key' => 'home', 'label' => 'Home', 'href' => '/elite-tours'],
+            ['key' => 'services', 'label' => 'Services', 'href' => '/elite-tours/services'],
+            ['key' => 'about', 'label' => 'About', 'href' => '/elite-tours/about'],
+            ['key' => 'contact', 'label' => 'Contact', 'href' => '/elite-tours/contact'],
+        ]));
+
+    $this->get('/elite-tours/services')->assertOk()->assertInertia(fn (Assert $page) => $page->component('public/AgencySite')->where('page', 'services'));
+    $this->get('/elite-tours/contact')->assertOk()->assertInertia(fn (Assert $page) => $page->where('page', 'contact'));
+    $this->get('/elite-tours/about')->assertOk()->assertSee('About · Elite Virtual Tours', false);
+});
+
+test('a page with nothing to show, or that does not exist, is not found', function () {
+    publishSite($this->workspace);
+
+    // No public tours and no packages yet.
+    $this->get('/elite-tours/gallery')->assertNotFound();
+    $this->get('/elite-tours/pricing')->assertNotFound();
+    $this->get('/elite-tours/nope')->assertNotFound();
+
+    $website = $this->workspace->fresh()->website;
+    $content = app(WebsiteContent::class)->resolve($website);
+    $content['about'] = [...$content['about'], 'enabled' => false];
+    $website->update(['content' => $content]);
+
+    $this->get('/elite-tours/about')->assertNotFound();
+});
+
+test('each template starts with its own mix of layouts, and the editor can change any of them', function () {
+    $content = app(WebsiteContent::class)->resolve(publishSite($this->workspace));
+
+    expect($content['design']['variants']['hero'])->toBe('immersive')
+        ->and($content['design']['nav'])->toMatchArray(['layout' => 'left', 'style' => 'underline'])
+        ->and($content['design']['footer']['variant'])->toBe('columns');
+
+    $form = websiteForm($this->workspace);
+    $form['template'] = 'midnight';
+    $form['content']['design'] = ['variants' => ['hero' => 'split', 'services' => 'rows'], 'nav' => ['style' => 'pill', 'sticky' => false], 'footer' => ['variant' => 'minimal']];
+
+    $this->actingAs($this->owner)->put(route('website.update'), $form)->assertSessionHasNoErrors();
+
+    $saved = app(WebsiteContent::class)->resolve($this->workspace->fresh()->website);
+
+    expect($saved['design']['variants'])->toMatchArray(['hero' => 'split', 'services' => 'rows', 'process' => 'timeline'])
+        ->and($saved['design']['nav'])->toMatchArray(['layout' => 'split', 'style' => 'pill', 'sticky' => false, 'overlay' => true])
+        ->and($saved['design']['footer']['variant'])->toBe('minimal');
+});
+
+test('layouts that are not offered are refused', function () {
+    $form = websiteForm($this->workspace);
+    $form['content']['design'] = ['variants' => ['hero' => 'spinning'], 'nav' => ['style' => 'neon'], 'footer' => ['variant' => 'huge']];
+
+    $this->actingAs($this->owner)->put(route('website.update'), $form)
+        ->assertSessionHasErrors(['content.design.variants.hero', 'content.design.nav.style', 'content.design.footer.variant']);
+});
+
+test('the new sections can be edited and are limited', function () {
+    $form = websiteForm($this->workspace);
+    $form['content']['process']['items'] = [['title' => 'Book', 'description' => 'Pick a day.']];
+    $form['content']['faq']['items'] = [['title' => 'How long?', 'description' => 'A few hours.']];
+    $form['content']['cta']['title'] = 'Book your shoot';
+
+    $this->actingAs($this->owner)->put(route('website.update'), $form)->assertSessionHasNoErrors();
+
+    $saved = app(WebsiteContent::class)->resolve($this->workspace->fresh()->website);
+    expect($saved['process']['items'])->toHaveCount(1)->and($saved['faq']['items'][0]['title'])->toBe('How long?')->and($saved['cta']['title'])->toBe('Book your shoot');
+
+    $form['content']['faq']['items'] = array_fill(0, 9, ['title' => 'Q', 'description' => 'A']);
+    $this->put(route('website.update'), $form)->assertSessionHasErrors('content.faq.items');
+});
+
+test('the gallery page lists every public tour, and the home page features the ones the agency picked', function () {
+    publishSite($this->workspace);
+    $tours = VirtualTour::factory()->count(4)->inWorkspace($this->workspace)->published(TourVisibility::Public)->create();
+    VirtualTour::factory()->inWorkspace($this->workspace)->published(TourVisibility::Unlisted)->create(['title' => 'Hidden Loft']);
+
+    $this->get('/elite-tours/gallery')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page', 'gallery')
+        ->has('site.tours', 4)
+        ->where('site.pages.1.key', 'services')
+        ->where('site.pages.2.key', 'gallery'));
+
+    // Without a choice the newest three are shown.
+    $this->get('/elite-tours')->assertInertia(fn (Assert $page) => $page->has('site.featured_tours', 3));
+
+    $form = websiteForm($this->workspace);
+    $form['content']['featured']['tour_ids'] = [$tours[0]->public_id, 'not-a-tour'];
+    $this->actingAs($this->owner)->put(route('website.update'), $form)->assertSessionHasNoErrors();
+
+    $this->get('/elite-tours')->assertInertia(fn (Assert $page) => $page
+        ->has('site.featured_tours', 1)
+        ->where('site.featured_tours.0.id', $tours[0]->public_id));
+
+    $form['content']['featured']['tour_ids'] = $tours->take(4)->pluck('public_id')->all();
+    $this->put(route('website.update'), $form)->assertSessionHasErrors('content.featured.tour_ids');
+
+    $this->actingAs($this->owner)->get(route('website.edit'))
+        ->assertInertia(fn (Assert $page) => $page->has('tourOptions', 4));
 });
