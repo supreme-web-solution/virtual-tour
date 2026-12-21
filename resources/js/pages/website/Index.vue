@@ -6,6 +6,7 @@ import {
     ArrowUp,
     CalendarCheck,
     Check,
+    Globe,
     ChevronRight,
     ExternalLink,
     Eye,
@@ -41,6 +42,8 @@ import type {
     SiteTemplate,
 } from '@/components/agency-site/types';
 import InputError from '@/components/InputError.vue';
+import DomainDialog from '@/components/website/DomainDialog.vue';
+import type { CustomDomain } from '@/components/website/DomainDialog.vue';
 import ItemsEditor from '@/components/website/ItemsEditor.vue';
 import OptionPicker from '@/components/website/OptionPicker.vue';
 import SocialLinksFields from '@/components/website/SocialLinksFields.vue';
@@ -90,6 +93,7 @@ const props = defineProps<{
         process: number;
         faq: number;
     };
+    customDomain: CustomDomain;
     tourOptions: {
         id: string;
         title: string;
@@ -465,6 +469,19 @@ function save(then?: () => void): void {
 }
 
 const publishing = ref(false);
+const domainOpen = ref(false);
+const domainState = computed(() => {
+    const domain = props.customDomain.domain;
+
+    if (!domain) {
+        return 'Connect domain';
+    }
+
+    return domain.is_serving &&
+        (!domain.cloudflare || domain.cloudflare.https_live)
+        ? domain.host
+        : 'Domain pending';
+});
 
 function setPublished(published: boolean): void {
     const go = () => {
@@ -602,6 +619,9 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                         <component :is="item.icon" />
                     </Button>
                 </div>
+                <Button variant="outline" size="sm" @click="domainOpen = true">
+                    <Globe /> {{ domainState }}
+                </Button>
                 <Button
                     v-if="website.url && website.published"
                     variant="outline"
@@ -643,6 +663,12 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                 >
             </div>
         </header>
+
+        <DomainDialog
+            v-model:open="domainOpen"
+            :custom="customDomain"
+            :errors="page.props.errors as Record<string, string>"
+        />
 
         <!-- Editor -->
         <div v-if="view === 'editor'" class="flex min-h-0 flex-1">

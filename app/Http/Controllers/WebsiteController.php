@@ -15,6 +15,7 @@ use App\Services\Agency\SiteAddress;
 use App\Services\Agency\WebsiteContent;
 use App\Services\Agency\WebsiteDesign;
 use App\Services\Agency\WebsitePresenter;
+use App\Services\Domains\DomainPanel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,7 @@ class WebsiteController extends Controller
         protected WebsitePresenter $presenter,
         protected SiteAddress $address,
         protected ActivityLogger $activity,
+        protected DomainPanel $domainPanel,
     ) {}
 
     public function edit(Request $request): Response
@@ -55,6 +57,7 @@ class WebsiteController extends Controller
             'templates' => WebsiteTemplate::options(),
             'fonts' => AgencyWebsite::FONTS,
             'markets' => AgencyMarket::options(),
+            'customDomain' => $this->domainPanel->for($workspace),
             'design' => WebsiteDesign::catalog(),
             'tourOptions' => $this->presenter->tourOptions($website),
             'pages' => collect(WebsiteDesign::PAGES)->map(fn (array $page, string $key): array => ['key' => $key, 'label' => $page['label'], 'sections' => $page['sections']])->values()->all(),

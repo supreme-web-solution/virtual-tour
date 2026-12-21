@@ -285,3 +285,19 @@ test('a live agency website serves its other pages on the custom domain, with me
     $this->get('https://tours.agency.com/services')->assertOk()->assertInertia(fn (Assert $page) => $page->where('page', 'services'));
     $this->get('https://tours.agency.com/nope')->assertNotFound();
 });
+
+test('the website editor shows the domain and the records to add, from the same domain as the brand page', function () {
+    $this->actingAs($this->owner)->get(route('website.edit'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('customDomain.domain', null)
+            ->where('customDomain.can_connect', true)
+            ->where('customDomain.dns.cname_target', config('domains.cname_target')));
+
+    $this->post(route('brand.domain.store'), ['host' => 'www.agency.com'])->assertSessionHasNoErrors();
+
+    $this->get(route('website.edit'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('customDomain.domain.host', 'www.agency.com')
+            ->where('customDomain.domain.status', 'pending')
+            ->has('customDomain.domain.txt_value'));
+});

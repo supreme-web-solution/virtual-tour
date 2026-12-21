@@ -13,6 +13,7 @@ use App\Services\Agency\SiteAddress;
 use App\Services\Billing\EntitlementService;
 use App\Services\Cloudflare\SyncCloudflareHostname;
 use App\Services\Domains\BrandPresenter;
+use App\Services\Domains\DomainPanel;
 use App\Services\Domains\DomainService;
 use App\Services\Domains\PublicUrl;
 use Illuminate\Http\JsonResponse;
@@ -33,40 +34,20 @@ class BrandController extends Controller
         protected EntitlementService $entitlements,
         protected ActivityLogger $activity,
         protected SyncCloudflareHostname $cloudflare,
+        protected DomainPanel $panel,
     ) {}
 
     public function index(Request $request): Response
     {
         [$user, $workspace] = $this->context($request);
-        $domain = $workspace->domain;
+        $panel = $this->panel->for($workspace);
 
         return Inertia::render('brand/Index', [
             'brand' => $workspace->brand(),
             'workspaceName' => $workspace->name,
             'logo' => $this->selectedLogo($workspace),
-            'domain' => $domain === null ? null : [
-                'host' => $domain->host,
-                'status' => $domain->status,
-                'txt_name' => $domain->txtRecordName(),
-                'txt_value' => $domain->verification_token,
-                'last_error' => $domain->last_error,
-                'last_checked_at' => $domain->last_checked_at?->toIso8601String(),
-                'verified_at' => $domain->verified_at?->toIso8601String(),
-                'is_serving' => $this->domains->serves($domain),
-                'url' => $domain->url(),
-                'cloudflare' => $this->cloudflare->enabled() ? [
-                    'status' => $domain->cloudflare_status,
-                    'ssl_status' => $domain->cloudflare_ssl_status,
-                    'https_live' => SyncCloudflareHostname::isLive($domain),
-                    'ownership_txt_name' => $domain->cloudflare_ownership_txt_name,
-                    'ownership_txt_value' => $domain->cloudflare_ownership_txt_value,
-                    'errors' => $domain->cloudflare_errors ?? [],
-                ] : null,
-            ],
-            'dns' => [
-                'cname_target' => config('domains.cname_target'),
-                'a_record' => config('domains.a_record'),
-            ],
+            'domain' => $panel['domain'],
+            'dns' => $panel['dns'],
             'features' => [
                 'white_label' => $this->entitlements->allows($workspace->id, Entitlement::RemoveBranding),
                 'custom_domain' => $this->entitlements->allows($workspace->id, Entitlement::CustomDomain),
