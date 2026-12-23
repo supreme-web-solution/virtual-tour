@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { CircleCheck, Copy, ExternalLink } from '@lucide/vue';
 import { ref } from 'vue';
 import type { PaymentProviderCard } from '@/components/billing/types';
+import ProviderLogo from '@/components/billing/ProviderLogo.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -88,7 +89,10 @@ const errors = () => form.errors as Record<string, string>;
                 class="flex flex-col gap-3 rounded-xl border bg-card p-5"
             >
                 <div class="flex items-start justify-between gap-3">
-                    <h3 class="font-medium">{{ provider.label }}</h3>
+                    <div class="flex items-center gap-3">
+                        <ProviderLogo :provider="provider.value" />
+                        <h3 class="sr-only">{{ provider.label }}</h3>
+                    </div>
                     <span
                         v-if="provider.connected"
                         class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"

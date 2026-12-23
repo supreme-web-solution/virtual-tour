@@ -82,6 +82,7 @@ const props = defineProps<{
         published: boolean;
         address: string | null;
         url: string | null;
+        domain_url: string | null;
         base_url: string;
     };
     preview: AgencySiteData;
@@ -556,14 +557,19 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                         "
                     />
                     {{ website.published ? 'Live' : 'Not published' }}
-                    <template v-if="website.url">
+                    <template v-if="website.domain_url ?? website.url">
                         ·
                         <a
-                            :href="website.url"
+                            :href="website.domain_url ?? website.url!"
                             target="_blank"
                             rel="noopener"
                             class="hover:underline"
-                            >{{ website.url.replace(/^https?:\/\//, '') }}</a
+                            >{{
+                                (website.domain_url ?? website.url!).replace(
+                                    /^https?:\/\//,
+                                    '',
+                                )
+                            }}</a
                         >
                     </template>
                 </p>
@@ -624,12 +630,17 @@ function markRead(enquiry: Enquiry, read: boolean): void {
                     <Globe /> {{ domainState }}
                 </Button>
                 <Button
-                    v-if="website.url && website.published"
+                    v-if="
+                        (website.domain_url ?? website.url) && website.published
+                    "
                     variant="outline"
                     size="sm"
                     as-child
                 >
-                    <a :href="website.url" target="_blank" rel="noopener"
+                    <a
+                        :href="website.domain_url ?? website.url!"
+                        target="_blank"
+                        rel="noopener"
                         ><ExternalLink /> View site</a
                     >
                 </Button>
@@ -668,6 +679,11 @@ function markRead(enquiry: Enquiry, read: boolean): void {
         <DomainDialog
             v-model:open="domainOpen"
             :custom="customDomain"
+            :site="{
+                platform: website.url,
+                domain: website.domain_url,
+                published: website.published,
+            }"
             :errors="page.props.errors as Record<string, string>"
         />
 

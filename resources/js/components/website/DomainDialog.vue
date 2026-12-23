@@ -53,6 +53,11 @@ const open = defineModel<boolean>('open', { required: true });
 const props = defineProps<{
     custom: CustomDomain;
     errors: Record<string, string>;
+    site: {
+        platform: string | null;
+        domain: string | null;
+        published: boolean;
+    };
 }>();
 
 const host = ref('');
@@ -353,15 +358,54 @@ async function copy(value: string): Promise<void> {
                     </p>
                 </div>
 
-                <a
-                    v-else
-                    :href="domain.url"
-                    target="_blank"
-                    rel="noopener"
-                    class="inline-block text-sm underline"
-                >
-                    Open {{ domain.host }}
-                </a>
+                <div v-else class="space-y-2 rounded-md border p-3 text-sm">
+                    <p class="font-medium">Where your website is live</p>
+                    <p
+                        v-if="!site.published"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Your website isn't published yet. Publish it and it will
+                        open on both addresses below.
+                    </p>
+                    <ul class="space-y-1.5">
+                        <li
+                            v-if="site.domain"
+                            class="flex flex-wrap items-center gap-2"
+                        >
+                            <span
+                                class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300"
+                                >Your domain</span
+                            >
+                            <a
+                                :href="site.domain"
+                                target="_blank"
+                                rel="noopener"
+                                class="font-mono text-xs underline"
+                                >{{ site.domain }}</a
+                            >
+                        </li>
+                        <li
+                            v-if="site.platform"
+                            class="flex flex-wrap items-center gap-2"
+                        >
+                            <span
+                                class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+                                >Platform address</span
+                            >
+                            <a
+                                :href="site.platform"
+                                target="_blank"
+                                rel="noopener"
+                                class="font-mono text-xs underline"
+                                >{{ site.platform }}</a
+                            >
+                        </li>
+                    </ul>
+                    <p class="text-xs text-muted-foreground">
+                        Visitors who open your domain see your website. Your
+                        tour and video share links use the same domain.
+                    </p>
+                </div>
             </template>
         </DialogContent>
     </Dialog>

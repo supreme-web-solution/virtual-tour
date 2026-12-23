@@ -301,3 +301,14 @@ test('the website editor shows the domain and the records to add, from the same 
             ->where('customDomain.domain.status', 'pending')
             ->has('customDomain.domain.txt_value'));
 });
+
+test('the website editor points at the custom domain once it serves the site', function () {
+    $this->workspace->forceFill(['channel_slug' => 'agency-site'])->save();
+    $this->actingAs($this->owner)->get(route('website.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('website.domain_url', null));
+
+    verifiedDomain();
+
+    $this->get(route('website.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('website.domain_url', 'https://tours.agency.com'));
+});

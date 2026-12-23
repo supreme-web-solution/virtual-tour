@@ -42,8 +42,14 @@ class WebsiteController extends Controller
         $website = $this->content->for($workspace);
         $website->setRelation('workspace', $workspace);
 
+        $customDomain = $this->domainPanel->for($workspace);
+        $domain = $customDomain['domain'];
+        $domainLive = $domain !== null && $domain['is_serving'] && ($domain['cloudflare'] === null || $domain['cloudflare']['https_live']);
+
         return Inertia::render('website/Index', [
             'website' => [
+                // The site on the agency's own domain, once that domain is live.
+                'domain_url' => $domainLive ? $domain['url'] : null,
                 'template' => $website->template->value,
                 'font' => $website->font,
                 'content' => $this->content->resolve($website),
@@ -57,7 +63,7 @@ class WebsiteController extends Controller
             'templates' => WebsiteTemplate::options(),
             'fonts' => AgencyWebsite::FONTS,
             'markets' => AgencyMarket::options(),
-            'customDomain' => $this->domainPanel->for($workspace),
+            'customDomain' => $customDomain,
             'design' => WebsiteDesign::catalog(),
             'tourOptions' => $this->presenter->tourOptions($website),
             'pages' => collect(WebsiteDesign::PAGES)->map(fn (array $page, string $key): array => ['key' => $key, 'label' => $page['label'], 'sections' => $page['sections']])->values()->all(),

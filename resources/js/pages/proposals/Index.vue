@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Eye, FileSignature as HeaderIcon, Target } from '@lucide/vue';
+import { Eye, FileSignature as HeaderIcon, Target, Trash2 } from '@lucide/vue';
 import { computed } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -42,6 +42,14 @@ const tabs = computed(() => [
         count: props.counts[status] ?? 0,
     })),
 ]);
+
+function remove(proposal: Row): void {
+    if (confirm(`Delete "${proposal.title}"? The link will stop working.`)) {
+        router.delete(proposalRoutes.destroy.url(proposal.id), {
+            preserveScroll: true,
+        });
+    }
+}
 
 function filter(status: ProposalStatus | null): void {
     router.get(
@@ -165,15 +173,33 @@ function filter(status: ProposalStatus | null): void {
                                 {{ timeAgo(proposal.updated_at) }}
                             </td>
                             <td class="px-4 py-3 text-right">
-                                <Button size="sm" variant="outline" as-child>
-                                    <Link
-                                        :href="
-                                            proposalRoutes.edit.url(proposal.id)
-                                        "
-                                        @click.stop
-                                        ><Eye /> View</Link
+                                <div class="flex justify-end gap-2">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        as-child
                                     >
-                                </Button>
+                                        <Link
+                                            :href="
+                                                proposalRoutes.edit.url(
+                                                    proposal.id,
+                                                )
+                                            "
+                                            @click.stop
+                                            ><Eye /> View</Link
+                                        >
+                                    </Button>
+                                    <Button
+                                        v-if="canEdit"
+                                        size="sm"
+                                        variant="outline"
+                                        class="text-red-600 hover:text-red-700"
+                                        :aria-label="`Delete ${proposal.title}`"
+                                        @click.stop="remove(proposal)"
+                                    >
+                                        <Trash2 /> Delete
+                                    </Button>
+                                </div>
                             </td>
                         </tr>
                         <tr v-if="!proposals.length">
